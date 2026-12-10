@@ -30,11 +30,14 @@ export function balanceOn(client, entries, asOf) {
 export function statement(client, entries, { from, to, number }) {
   const opening = sumBalance(client, entries, (e) => e.business_date < from);
   const lines = entries
-    .filter((e) =>
-      !e.voided_at &&
-      e.client_id === client.id &&
-      (e.type === 'fare' || e.type === 'receipt') &&
-      e.business_date >= from && e.business_date <= to)
+    .filter(
+      (e) =>
+        !e.voided_at &&
+        e.client_id === client.id &&
+        (e.type === 'fare' || e.type === 'receipt') &&
+        e.business_date >= from &&
+        e.business_date <= to,
+    )
     .sort((a, b) => a.business_date.localeCompare(b.business_date) || a.id.localeCompare(b.id));
   const fares = sum(lines.filter((e) => e.type === 'fare'));
   const paid = sum(lines.filter((e) => e.type === 'receipt'));
@@ -82,7 +85,8 @@ export function commissionFor(fare, shareBps) {
 // Voiding is the only removal of financial rows. Voiding a fare also voids its commission.
 export function voidEntry(entries, id, at) {
   return entries.map((e) =>
-    (e.id === id || e.fare_id === id) && !e.voided_at ? { ...e, voided_at: at } : e);
+    (e.id === id || e.fare_id === id) && !e.voided_at ? { ...e, voided_at: at } : e,
+  );
 }
 
 export const AGING_BUCKETS = ['current', '1-30', '31-60', '61-90', '90+'];
@@ -102,13 +106,16 @@ function daysBetween(later, earlier) {
 // Receipts are applied oldest-first: opening balance, then fares by date.
 // Opening balance has no date, so it is reported in the 90+ bucket.
 export function receivablesAging(client, entries, asOf) {
-  const mine = entries.filter((e) => e.client_id === client.id && !e.voided_at && e.business_date <= asOf);
+  const mine = entries.filter(
+    (e) => e.client_id === client.id && !e.voided_at && e.business_date <= asOf,
+  );
   let credit = sum(mine.filter((e) => e.type === 'receipt'));
   const owed = [];
   if (client.opening_balance_minor > 0) {
     owed.push({ date: null, remaining: client.opening_balance_minor });
   }
-  for (const f of mine.filter((e) => e.type === 'fare')
+  for (const f of mine
+    .filter((e) => e.type === 'fare')
     .sort((a, b) => a.business_date.localeCompare(b.business_date) || a.id.localeCompare(b.id))) {
     owed.push({ date: f.business_date, remaining: f.amount_minor });
   }

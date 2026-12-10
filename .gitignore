@@ -1,0 +1,9 @@
+node_modules/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+*.astlogs
+!test/fixtures/**/*.astlogs
+scripts/.inline-check.mjs
+.inline-check.mjs

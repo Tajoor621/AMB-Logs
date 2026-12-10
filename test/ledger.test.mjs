@@ -2,8 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  assertMinor, balanceOn, statement, profitAndLoss,
-  commissionFor, voidEntry, receivablesAging,
+  assertMinor,
+  balanceOn,
+  statement,
+  profitAndLoss,
+  commissionFor,
+  voidEntry,
+  receivablesAging,
 } from '../src/domain/ledger.mjs';
 
 const client = { id: 'c1', name: 'Acme Hotel', opening_balance_minor: 1000 };
@@ -36,7 +41,11 @@ test('voiding a fare also voids its commission', () => {
 });
 
 test('statement contains only fares and receipts, and reconciles', () => {
-  const s = statement(client, entries, { from: '2026-01-01', to: '2026-01-31', number: 'AST-2026-000001' });
+  const s = statement(client, entries, {
+    from: '2026-01-01',
+    to: '2026-01-31',
+    number: 'AST-2026-000001',
+  });
   assert.ok(s.lines.every((l) => l.type === 'fare' || l.type === 'receipt'));
   assert.equal(s.opening_minor, 1000);
   assert.equal(s.fares_minor, 1300);

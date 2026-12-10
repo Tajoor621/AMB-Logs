@@ -4,7 +4,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { a4Document, excelWorkbook } from '../src/export/documents.mjs';
 import {
-  createSigningKey, signPayload, verifyBlock, statementPayload, receiptsPayload, sealJson, readSignedBytes,
+  createSigningKey,
+  signPayload,
+  verifyBlock,
+  statementPayload,
+  receiptsPayload,
+  sealJson,
+  readSignedBytes,
 } from '../src/security/sign.mjs';
 
 const logo = new Uint8Array(await readFile(new URL('../logo.jpg', import.meta.url)));
@@ -18,8 +24,19 @@ async function signedStatement() {
     client: 'Springs 15',
     from: '2026-10-01',
     to: '2026-10-30',
-    rows: [{ date: '26-Oct-2026', notes: "Driver's note <b>", cashIn: null, cashOut: 120, balance: -120 }],
-    summary: [['Total', 120], ['Balance', -120]],
+    rows: [
+      {
+        date: '26-Oct-2026',
+        notes: "Driver's note <b>",
+        cashIn: null,
+        cashOut: 120,
+        balance: -120,
+      },
+    ],
+    summary: [
+      ['Total', 120],
+      ['Balance', -120],
+    ],
   });
   const block = {
     v: 1,
@@ -76,18 +93,30 @@ test('A4 paper and Excel keep a signature that round-trips', async () => {
   const fromHtml = readSignedBytes(new TextEncoder().encode(html));
   assert.equal((await verifyBlock(fromHtml, key.fingerprint)).ok, true);
 
-  const bytes = excelWorkbook([{
-    name: 'Statement',
-    rows: [
-      ['Date', 'Notes', 'Cash Out', 'Balance'],
-      ['26-Oct-2026', 'Home - Office - Home', 120, -120],
-      ['ASTSIG1:' + json],
+  const bytes = excelWorkbook(
+    [
+      {
+        name: 'Statement',
+        rows: [
+          ['Date', 'Notes', 'Cash Out', 'Balance'],
+          ['26-Oct-2026', 'Home - Office - Home', 120, -120],
+          ['ASTSIG1:' + json],
+        ],
+      },
     ],
-  }], logo);
+    logo,
+  );
   const fromSheet = readSignedBytes(bytes);
   assert.equal((await verifyBlock(fromSheet, key.fingerprint)).ok, true);
 
-  const slips = receiptsPayload({ business: 'Noor Fleet', currency: 'AED', client: 'Springs 15', from: '2026-10-01', to: '2026-10-30', slips: [{ number: 'RCT-1', date: '2026-10-28', method: 'cash', amount: 60, note: '' }] });
+  const slips = receiptsPayload({
+    business: 'Noor Fleet',
+    currency: 'AED',
+    client: 'Springs 15',
+    from: '2026-10-01',
+    to: '2026-10-30',
+    slips: [{ number: 'RCT-1', date: '2026-10-28', method: 'cash', amount: 60, note: '' }],
+  });
   assert.equal(slips.kind, 'receipts');
   assert.equal(slips.slips[0].amount, 60);
 });

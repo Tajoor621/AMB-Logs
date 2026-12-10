@@ -8,6 +8,7 @@ import vm from 'node:vm';
 const root = new URL('..', import.meta.url);
 const policy = readFileSync(new URL('../src/sw-policy.js', import.meta.url), 'utf8');
 const sandbox = { URL };
+sandbox.self = sandbox;
 vm.createContext(sandbox);
 vm.runInContext(policy, sandbox);
 const { shouldStore, cacheKey, shellFallback } = sandbox;
@@ -55,6 +56,8 @@ test('the precache list covers the app modules and every listed file exists', ()
       needed.add(relative(root.pathname, file));
     }
   }
-  for (const file of needed) assert.ok(listed.includes(file), `missing from the service worker cache: ${file}`);
-  for (const file of listed) assert.ok(existsSync(join(root.pathname, file)), `listed cache file is missing: ${file}`);
+  for (const file of needed)
+    assert.ok(listed.includes(file), `missing from the service worker cache: ${file}`);
+  for (const file of listed)
+    assert.ok(existsSync(join(root.pathname, file)), `listed cache file is missing: ${file}`);
 });

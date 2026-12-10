@@ -16,3 +16,7 @@ function cacheKey(url, { navigate = false, scope } = {}) {
 function shellFallback(mode) {
   return mode === 'navigate';
 }
+
+self.shouldStore = shouldStore;
+self.cacheKey = cacheKey;
+self.shellFallback = shellFallback;

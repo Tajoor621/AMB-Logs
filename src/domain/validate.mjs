@@ -23,7 +23,8 @@ function push(list, level, code, message) {
 export function validateBooks(data, { today } = {}) {
   const errors = [];
   const warnings = [];
-  const add = (level, code, message) => push(level === 'error' ? errors : warnings, level, code, message);
+  const add = (level, code, message) =>
+    push(level === 'error' ? errors : warnings, level, code, message);
   if (!data || typeof data !== 'object') {
     add('error', 'books', 'The books are missing.');
     return { ok: false, errors, warnings };
@@ -35,9 +36,12 @@ export function validateBooks(data, { today } = {}) {
   const vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
   const drivers = Array.isArray(data.drivers) ? data.drivers : [];
   const meta = data.meta || {};
-  if (typeof meta.business !== 'string' || !meta.business.trim()) add('error', 'business', 'Business name is missing.');
-  if (typeof meta.currency !== 'string' || !/^[A-Z]{3}$/.test(meta.currency)) add('error', 'currency', 'Currency must be a 3-letter code.');
-  if (data.seq != null && (!Number.isSafeInteger(data.seq) || data.seq < 0)) add('error', 'seq', 'Statement sequence is not a valid count.');
+  if (typeof meta.business !== 'string' || !meta.business.trim())
+    add('error', 'business', 'Business name is missing.');
+  if (typeof meta.currency !== 'string' || !/^[A-Z]{3}$/.test(meta.currency))
+    add('error', 'currency', 'Currency must be a 3-letter code.');
+  if (data.seq != null && (!Number.isSafeInteger(data.seq) || data.seq < 0))
+    add('error', 'seq', 'Statement sequence is not a valid count.');
   if (!clients || !entries) return { ok: false, errors, warnings };
 
   const clientIds = new Set();
@@ -54,8 +58,10 @@ export function validateBooks(data, { today } = {}) {
     const key = name.toLowerCase();
     if (names.has(key)) add('error', 'client-name', `Two clients are named ${name}.`);
     names.add(key);
-    if (!Number.isSafeInteger(c.opening_balance_minor) || c.opening_balance_minor < 0) add('error', 'opening', `${name} has an invalid opening balance.`);
-    if (!Number.isSafeInteger(c.default_fare_minor) || c.default_fare_minor < 0) add('error', 'fare', `${name} has an invalid default fare.`);
+    if (!Number.isSafeInteger(c.opening_balance_minor) || c.opening_balance_minor < 0)
+      add('error', 'opening', `${name} has an invalid opening balance.`);
+    if (!Number.isSafeInteger(c.default_fare_minor) || c.default_fare_minor < 0)
+      add('error', 'fare', `${name} has an invalid default fare.`);
   }
 
   const seen = new Set();
@@ -69,54 +75,107 @@ export function validateBooks(data, { today } = {}) {
     seen.add(e.id);
     byId.set(e.id, e);
     if (!TYPES.has(e.type)) add('error', 'type', `Ledger row ${e.id} has an unknown type.`);
-    if (!Number.isSafeInteger(e.amount_minor) || e.amount_minor < 0) add('error', 'amount', `Ledger row ${e.id} has an invalid amount.`);
-    if (!DATE.test(String(e.business_date || ''))) add('error', 'date', `Ledger row ${e.id} has an invalid date.`);
-    else if (!realDate(e.business_date)) add('warning', 'date-real', `Ledger row ${e.id} is not a real calendar date.`);
-    else if (today && e.business_date > today && !e.voided_at) add('warning', 'future', `Ledger row ${e.id} is dated after today.`);
-    if (e.voided_at != null && typeof e.voided_at !== 'string') add('error', 'void', `Ledger row ${e.id} has an invalid void mark.`);
+    if (!Number.isSafeInteger(e.amount_minor) || e.amount_minor < 0)
+      add('error', 'amount', `Ledger row ${e.id} has an invalid amount.`);
+    if (!DATE.test(String(e.business_date || '')))
+      add('error', 'date', `Ledger row ${e.id} has an invalid date.`);
+    else if (!realDate(e.business_date))
+      add('warning', 'date-real', `Ledger row ${e.id} is not a real calendar date.`);
+    else if (today && e.business_date > today && !e.voided_at)
+      add('warning', 'future', `Ledger row ${e.id} is dated after today.`);
+    if (e.voided_at != null && typeof e.voided_at !== 'string')
+      add('error', 'void', `Ledger row ${e.id} has an invalid void mark.`);
   }
 
   const commissionSum = new Map();
   for (const e of entries) {
     if (!e?.id) continue;
     const needsClient = e.type === 'receipt' || (e.type === 'fare' && !e.taxi_trip);
-    if (needsClient && !clientIds.has(e.client_id)) add('error', 'client-ref', `Row ${e.id} is not linked to a known client.`);
+    if (needsClient && !clientIds.has(e.client_id))
+      add('error', 'client-ref', `Row ${e.id} is not linked to a known client.`);
     if (e.type === 'fare' && e.taxi_trip) {
-      if (!vehicles.some((v) => v && v.id === e.vehicle_id)) add('error', 'vehicle-ref', `Taxi fare ${e.id} points at a missing vehicle.`);
-      if (!drivers.some((d) => d && d.id === e.driver_id)) add('error', 'driver-ref', `Taxi fare ${e.id} points at a missing driver.`);
-      if (!Number.isSafeInteger(e.driver_share_minor) || e.driver_share_minor < 0 || e.driver_share_minor > e.amount_minor) {
+      if (!vehicles.some((v) => v && v.id === e.vehicle_id))
+        add('error', 'vehicle-ref', `Taxi fare ${e.id} points at a missing vehicle.`);
+      if (!drivers.some((d) => d && d.id === e.driver_id))
+        add('error', 'driver-ref', `Taxi fare ${e.id} points at a missing driver.`);
+      if (
+        !Number.isSafeInteger(e.driver_share_minor) ||
+        e.driver_share_minor < 0 ||
+        e.driver_share_minor > e.amount_minor
+      ) {
         add('error', 'share', `Taxi fare ${e.id} has a driver share outside the fare.`);
       }
     }
     if (e.type === 'commission') {
       const fare = byId.get(e.fare_id);
-      if (!fare || fare.type !== 'fare') add('error', 'commission-ref', `Commission ${e.id} is not tied to a fare.`);
+      if (!fare || fare.type !== 'fare')
+        add('error', 'commission-ref', `Commission ${e.id} is not tied to a fare.`);
       else if (Number.isSafeInteger(e.amount_minor) && Number.isSafeInteger(fare.amount_minor)) {
-        if (e.amount_minor > fare.amount_minor) add('error', 'commission-amt', `Commission ${e.id} is larger than its fare.`);
-        if (fare.voided_at && !e.voided_at) add('error', 'commission-void', `Fare ${fare.id} is voided but its commission is still active.`);
-        if (!fare.voided_at && e.voided_at) add('warning', 'commission-void', `Commission ${e.id} is voided while its fare is still active.`);
-        if (fare.taxi_trip && !fare.voided_at && !e.voided_at && Number.isSafeInteger(fare.driver_share_minor) && e.amount_minor !== fare.driver_share_minor) {
-          add('error', 'share-match', `Taxi commission ${e.id} does not match the driver share on the fare.`);
+        if (e.amount_minor > fare.amount_minor)
+          add('error', 'commission-amt', `Commission ${e.id} is larger than its fare.`);
+        if (fare.voided_at && !e.voided_at)
+          add(
+            'error',
+            'commission-void',
+            `Fare ${fare.id} is voided but its commission is still active.`,
+          );
+        if (!fare.voided_at && e.voided_at)
+          add(
+            'warning',
+            'commission-void',
+            `Commission ${e.id} is voided while its fare is still active.`,
+          );
+        if (
+          fare.taxi_trip &&
+          !fare.voided_at &&
+          !e.voided_at &&
+          Number.isSafeInteger(fare.driver_share_minor) &&
+          e.amount_minor !== fare.driver_share_minor
+        ) {
+          add(
+            'error',
+            'share-match',
+            `Taxi commission ${e.id} does not match the driver share on the fare.`,
+          );
         }
       }
-      if (!e.voided_at && Number.isSafeInteger(e.amount_minor)) commissionSum.set(e.fare_id, (commissionSum.get(e.fare_id) || 0) + e.amount_minor);
+      if (!e.voided_at && Number.isSafeInteger(e.amount_minor))
+        commissionSum.set(e.fare_id, (commissionSum.get(e.fare_id) || 0) + e.amount_minor);
     }
   }
   for (const [fareId, total] of commissionSum) {
     const fare = byId.get(fareId);
-    if (fare && fare.type === 'fare' && !fare.voided_at && Number.isSafeInteger(fare.amount_minor) && total > fare.amount_minor) {
+    if (
+      fare &&
+      fare.type === 'fare' &&
+      !fare.voided_at &&
+      Number.isSafeInteger(fare.amount_minor) &&
+      total > fare.amount_minor
+    ) {
       add('error', 'commission-sum', `Commissions on fare ${fareId} add up to more than the fare.`);
     }
   }
 
   for (const c of clients) {
-    if (!c?.id || !Number.isSafeInteger(c.opening_balance_minor) || c.opening_balance_minor < 0) continue;
+    if (!c?.id || !Number.isSafeInteger(c.opening_balance_minor) || c.opening_balance_minor < 0)
+      continue;
     const owed = balanceOn(c, entries, '9999-12-31');
     const report = statement(c, entries, { from: '0001-01-01', to: '9999-12-31', number: 'check' });
-    if (report.closing_minor !== owed || report.closing_minor !== report.opening_minor + report.fares_minor - report.paid_minor) {
-      add('error', 'reconcile', `${c.name || 'A client'}: the statement does not match the client balance.`);
+    if (
+      report.closing_minor !== owed ||
+      report.closing_minor !== report.opening_minor + report.fares_minor - report.paid_minor
+    ) {
+      add(
+        'error',
+        'reconcile',
+        `${c.name || 'A client'}: the statement does not match the client balance.`,
+      );
     } else if (owed < 0) {
-      add('warning', 'credit', `${c.name || 'A client'} has a credit balance. Payments exceed what is owed.`);
+      add(
+        'warning',
+        'credit',
+        `${c.name || 'A client'} has a credit balance. Payments exceed what is owed.`,
+      );
     }
   }
 
@@ -124,13 +183,20 @@ export function validateBooks(data, { today } = {}) {
   for (const v of vehicles) {
     if (!v?.active || !v.driver_id) continue;
     const plate = v.plate || v.id;
-    if (assigned.has(v.driver_id)) add('warning', 'assign', `One driver is assigned to both ${assigned.get(v.driver_id)} and ${plate}.`);
+    if (assigned.has(v.driver_id))
+      add(
+        'warning',
+        'assign',
+        `One driver is assigned to both ${assigned.get(v.driver_id)} and ${plate}.`,
+      );
     else assigned.set(v.driver_id, plate);
   }
 
   const plates = new Set();
   for (const v of vehicles) {
-    const plate = String(v?.plate || '').trim().toLowerCase();
+    const plate = String(v?.plate || '')
+      .trim()
+      .toLowerCase();
     if (!plate) continue;
     if (plates.has(plate)) add('warning', 'plate', `Two vehicles use the plate ${v.plate}.`);
     plates.add(plate);

@@ -2,8 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createVault, unlockWithPassphrase, unlockWithRecovery, rotateRecoveryCode,
-  encryptBackup, decryptBackup,
+  createVault,
+  unlockWithPassphrase,
+  unlockWithRecovery,
+  rotateRecoveryCode,
+  encryptBackup,
+  decryptBackup,
 } from '../src/security/vault.mjs';
 
 const PASS = 'correct horse battery';

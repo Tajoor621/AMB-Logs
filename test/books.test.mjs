@@ -17,11 +17,34 @@ test('amounts accept plain, decimal, comma, and thousands forms', () => {
 test('correcting a taxi fare updates its driver share', () => {
   const data = {
     entries: [
-      { id: 'f', type: 'fare', taxi_trip: true, amount_minor: 36000, driver_share_minor: 21600, business_date: '2026-10-01', trip_count: 1, description: 'shift', voided_at: null },
-      { id: 'c', type: 'commission', fare_id: 'f', amount_minor: 21600, business_date: '2026-10-01', voided_at: null },
+      {
+        id: 'f',
+        type: 'fare',
+        taxi_trip: true,
+        amount_minor: 36000,
+        driver_share_minor: 21600,
+        business_date: '2026-10-01',
+        trip_count: 1,
+        description: 'shift',
+        voided_at: null,
+      },
+      {
+        id: 'c',
+        type: 'commission',
+        fare_id: 'f',
+        amount_minor: 21600,
+        business_date: '2026-10-01',
+        voided_at: null,
+      },
     ],
   };
-  const next = reviseEntry(data, 'f', { date: '2026-10-02', amount_minor: 40000, sharePercent: 60, description: 'airport', tripCount: 2 });
+  const next = reviseEntry(data, 'f', {
+    date: '2026-10-02',
+    amount_minor: 40000,
+    sharePercent: 60,
+    description: 'airport',
+    tripCount: 2,
+  });
   assert.equal(next.entries[0].amount_minor, 40000);
   assert.equal(next.entries[0].driver_share_minor, 24000);
   assert.equal(next.entries[0].business_date, '2026-10-02');
@@ -32,6 +55,20 @@ test('correcting a taxi fare updates its driver share', () => {
 });
 
 test('a driver-share row cannot be corrected on its own', () => {
-  const data = { entries: [{ id: 'c', type: 'commission', fare_id: 'f', amount_minor: 100, business_date: '2026-10-01', voided_at: null }] };
-  assert.throws(() => reviseEntry(data, 'c', { amount_minor: 200, date: '2026-10-01' }), /Correct the fare/);
+  const data = {
+    entries: [
+      {
+        id: 'c',
+        type: 'commission',
+        fare_id: 'f',
+        amount_minor: 100,
+        business_date: '2026-10-01',
+        voided_at: null,
+      },
+    ],
+  };
+  assert.throws(
+    () => reviseEntry(data, 'c', { amount_minor: 200, date: '2026-10-01' }),
+    /Correct the fare/,
+  );
 });

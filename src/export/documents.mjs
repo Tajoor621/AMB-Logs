@@ -5,7 +5,11 @@ const text = new TextEncoder();
 
 export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AST-Logs logo"><rect width="64" height="64" rx="14" fill="#173b86"/><path d="M10 40h44" stroke="#d4b06a" stroke-width="2" stroke-linecap="round"/><path d="M16 38c2-8 6-12 10-12h14c6 0 9 4 11 12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><circle cx="22" cy="40" r="3.2" fill="#173b86" stroke="#fff" stroke-width="2"/><circle cx="44" cy="40" r="3.2" fill="#173b86" stroke="#fff" stroke-width="2"/></svg>`;
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+const esc = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
 
 function safeText(value) {
   const s = String(value ?? '');
@@ -37,7 +41,7 @@ export function zipStore(files) {
   const parts = [];
   const central = [];
   let offset = 0;
-  const time = (10 << 11);
+  const time = 10 << 11;
   const date = (46 << 9) | (12 << 5) | 1;
   for (const file of files) {
     const name = text.encode(file.name);
@@ -85,8 +89,14 @@ export function zipStore(files) {
   ev.setUint32(16, offset, true);
   const out = new Uint8Array(offset + centralSize + 22);
   let p = 0;
-  for (const part of parts) { out.set(part, p); p += part.length; }
-  for (const c of central) { out.set(c, p); p += c.length; }
+  for (const part of parts) {
+    out.set(part, p);
+    p += part.length;
+  }
+  for (const c of central) {
+    out.set(c, p);
+    p += c.length;
+  }
   out.set(eocd, p);
   return out;
 }
@@ -109,11 +119,13 @@ function xmlCell(value, ref) {
 
 function sheetXml(rows, withLogo) {
   const start = withLogo ? 6 : 1;
-  const body = rows.map((row, i) => {
-    const r = start + i;
-    const cells = (row || []).map((value, c) => xmlCell(value, `${colName(c)}${r}`)).join('');
-    return `<row r="${r}">${cells}</row>`;
-  }).join('');
+  const body = rows
+    .map((row, i) => {
+      const r = start + i;
+      const cells = (row || []).map((value, c) => xmlCell(value, `${colName(c)}${r}`)).join('');
+      return `<row r="${r}">${cells}</row>`;
+    })
+    .join('');
   const spacer = withLogo
     ? '<row r="1" ht="18" customHeight="1"/><row r="2" ht="18" customHeight="1"/><row r="3" ht="18" customHeight="1"/><row r="4" ht="18" customHeight="1"/><row r="5" ht="8" customHeight="1"/>'
     : '';
@@ -159,7 +171,11 @@ function drawingXml() {
 }
 
 function sheetName(name, used) {
-  let base = String(name || 'Sheet').replace(/[\\/*?:\[\]]/g, ' ').trim().slice(0, 31) || 'Sheet';
+  let base =
+    String(name || 'Sheet')
+      .replace(/[\\/*?:[\]]/g, ' ')
+      .trim()
+      .slice(0, 31) || 'Sheet';
   let n = base;
   let i = 2;
   while (used.has(n)) n = `${base.slice(0, 28)} ${i++}`;
@@ -179,15 +195,28 @@ export function excelWorkbook(sheets, logoJpeg) {
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
     '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
   ];
-  const workbookRels = ['<Relationship Id="rStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'];
-  const sheetTags = names.map((name, i) => `<sheet name="${esc(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('');
+  const workbookRels = [
+    '<Relationship Id="rStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
+  ];
+  const sheetTags = names
+    .map((name, i) => `<sheet name="${esc(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+    .join('');
   names.forEach((name, i) => {
     const n = i + 1;
-    overrides.push(`<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
-    workbookRels.push(`<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`);
-    files.push({ name: `xl/worksheets/sheet${n}.xml`, data: sheetXml(sheets[i].rows || [], withLogo) });
+    overrides.push(
+      `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+    );
+    workbookRels.push(
+      `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`,
+    );
+    files.push({
+      name: `xl/worksheets/sheet${n}.xml`,
+      data: sheetXml(sheets[i].rows || [], withLogo),
+    });
     if (withLogo) {
-      overrides.push(`<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+      overrides.push(
+        `<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`,
+      );
       files.push({ name: `xl/drawings/drawing${n}.xml`, data: drawingXml() });
       files.push({
         name: `xl/drawings/_rels/drawing${n}.xml.rels`,
@@ -201,10 +230,22 @@ export function excelWorkbook(sheets, logoJpeg) {
   });
   if (withLogo) files.push({ name: 'xl/media/logo.jpg', data: logoJpeg });
   files.push(
-    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${withLogo ? '<Default Extension="jpg" ContentType="image/jpeg"/>' : ''}${overrides.join('')}</Types>` },
-    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetTags}</sheets></workbook>` },
-    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${workbookRels.join('')}</Relationships>` },
+    {
+      name: '[Content_Types].xml',
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${withLogo ? '<Default Extension="jpg" ContentType="image/jpeg"/>' : ''}${overrides.join('')}</Types>`,
+    },
+    {
+      name: '_rels/.rels',
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    },
+    {
+      name: 'xl/workbook.xml',
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetTags}</sheets></workbook>`,
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${workbookRels.join('')}</Relationships>`,
+    },
     { name: 'xl/styles.xml', data: STYLES },
   );
   return zipStore(files);
@@ -258,9 +299,10 @@ export function cashbookFrom(st) {
     const cashOut = e.type === 'fare' ? e.amount_minor : 0;
     pos += cashIn - cashOut;
     const written = String(e.description || '').trim();
-    const notes = e.type === 'fare'
-      ? (written || 'Fare')
-      : [written, e.payment_method].filter(Boolean).join(' · ') || 'Payment';
+    const notes =
+      e.type === 'fare'
+        ? written || 'Fare'
+        : [written, e.payment_method].filter(Boolean).join(' · ') || 'Payment';
     rows.push({
       date: prettyDate(e.business_date),
       notes,
@@ -297,11 +339,15 @@ const CASHBOOK_CSS = `
 // Cash-book statement: centered name, date, Cash In / Cash Out / Balance. AST-Logs logo sits above the title.
 export function cashbookMarkup(doc) {
   const title = esc(String(doc.title || 'Statement').toUpperCase());
-  const body = (doc.rows || []).map((r) => {
-    const hasOut = r.cashOut != null && r.cashOut !== '';
-    return `<tr><td>${esc(r.date)}</td><td>${esc(r.notes)}</td><td class="num">${esc(plain(r.cashIn))}</td><td class="num${hasOut ? ' out' : ''}">${hasOut ? esc(plain(r.cashOut)) : ''}</td><td class="num">${esc(plain(r.balance))}</td></tr>`;
-  }).join('');
-  const summary = (doc.summary || []).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${esc(plain(v))}</td></tr>`).join('');
+  const body = (doc.rows || [])
+    .map((r) => {
+      const hasOut = r.cashOut != null && r.cashOut !== '';
+      return `<tr><td>${esc(r.date)}</td><td>${esc(r.notes)}</td><td class="num">${esc(plain(r.cashIn))}</td><td class="num${hasOut ? ' out' : ''}">${hasOut ? esc(plain(r.cashOut)) : ''}</td><td class="num">${esc(plain(r.balance))}</td></tr>`;
+    })
+    .join('');
+  const summary = (doc.summary || [])
+    .map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${esc(plain(v))}</td></tr>`)
+    .join('');
   const tail = [doc.docNo, doc.currency].filter(Boolean).join(' · ');
   return `<section class="cashbook">
 <div class="mark">${mark(doc.logoHref)}</div>
@@ -320,7 +366,9 @@ ${tail ? `<p class="docno">${esc(tail)}</p>` : ''}
 
 function sealMarkup(doc) {
   if (!doc.sealJson) return '';
-  const note = doc.sealFingerprint ? `<p class="docno">Digitally signed · ${esc(doc.sealFingerprint)}</p>` : '';
+  const note = doc.sealFingerprint
+    ? `<p class="docno">Digitally signed · ${esc(doc.sealFingerprint)}</p>`
+    : '';
   return `${note}<script type="application/json" id="ast-signature">${doc.sealJson}</script>`;
 }
 
@@ -353,16 +401,35 @@ ${CASHBOOK_CSS}
 export function a4Document(doc) {
   if (doc.kind === 'cashbook') return cashbookPage(doc);
   const logo = mark(doc.logoHref);
-  const meta = (doc.meta || []).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
-  const head = (doc.columns || []).map((c, i) => `<th class="${i === doc.columns.length - 1 ? 'num' : ''}">${esc(c)}</th>`).join('');
-  const body = (doc.rows || []).map((row) => `<tr>${row.map((cell, i) => {
-    const last = i === row.length - 1;
-    const shown = last && typeof cell === 'number' ? money(cell, doc.currency) : esc(cell);
-    return `<td class="${last ? 'num' : ''}">${shown}</td>`;
-  }).join('')}</tr>`).join('');
-  const totals = (doc.totals || []).map(([k, v], i, arr) => `<tr class="${i === arr.length - 1 ? 'close' : ''}"><td>${esc(k)}</td><td class="num">${typeof v === 'number' ? money(v, doc.currency) : esc(v)}</td></tr>`).join('');
+  const meta = (doc.meta || [])
+    .map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`)
+    .join('');
+  const head = (doc.columns || [])
+    .map((c, i) => `<th class="${i === doc.columns.length - 1 ? 'num' : ''}">${esc(c)}</th>`)
+    .join('');
+  const body = (doc.rows || [])
+    .map(
+      (row) =>
+        `<tr>${row
+          .map((cell, i) => {
+            const last = i === row.length - 1;
+            const shown = last && typeof cell === 'number' ? money(cell, doc.currency) : esc(cell);
+            return `<td class="${last ? 'num' : ''}">${shown}</td>`;
+          })
+          .join('')}</tr>`,
+    )
+    .join('');
+  const totals = (doc.totals || [])
+    .map(
+      ([k, v], i, arr) =>
+        `<tr class="${i === arr.length - 1 ? 'close' : ''}"><td>${esc(k)}</td><td class="num">${typeof v === 'number' ? money(v, doc.currency) : esc(v)}</td></tr>`,
+    )
+    .join('');
   const slips = doc.slips;
-  const slipHtml = slips ? slips.map((s) => `<article class="slip">
+  const slipHtml = slips
+    ? slips
+        .map(
+          (s) => `<article class="slip">
     <header class="band">${logo}<div><div class="biz">${esc(doc.business || 'AST-Logs')}</div><div class="product">AST-Logs · Fleet & Accounts</div></div></header>
     <p class="kicker">Official receipt</p>
     <h1>${esc(s.number)}</h1>
@@ -376,11 +443,18 @@ export function a4Document(doc) {
     ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}
     <p class="sign">Received with thanks.</p>
     <footer>${esc(doc.footer || '')}</footer>
-  </article>`).join('') : '';
-  const tableHtml = slips ? '' : `<table><thead><tr>${head}</tr></thead><tbody>${body || '<tr><td colspan="4">No lines in this period.</td></tr>'}</tbody></table>
+  </article>`,
+        )
+        .join('')
+    : '';
+  const tableHtml = slips
+    ? ''
+    : `<table><thead><tr>${head}</tr></thead><tbody>${body || '<tr><td colspan="4">No lines in this period.</td></tr>'}</tbody></table>
     <table class="totals">${totals}</table>
     <p class="foot">${esc(doc.footer || '')}</p>`;
-  const letter = slips ? '' : `<header class="band">${logo}<div><div class="biz">${esc(doc.business || 'AST-Logs')}</div><div class="product">AST-Logs · Fleet & Accounts</div><h1>${esc(doc.heading || 'Document')}</h1><p class="docno">${esc(doc.docNo || '')}</p></div></header><section class="meta">${meta}</section>`;
+  const letter = slips
+    ? ''
+    : `<header class="band">${logo}<div><div class="biz">${esc(doc.business || 'AST-Logs')}</div><div class="product">AST-Logs · Fleet & Accounts</div><h1>${esc(doc.heading || 'Document')}</h1><p class="docno">${esc(doc.docNo || '')}</p></div></header><section class="meta">${meta}</section>`;
   return `<!doctype html>
 <html lang="en">
 <head>

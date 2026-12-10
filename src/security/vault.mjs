@@ -20,22 +20,35 @@ function assertPassphrase(p) {
 }
 
 async function kekFromPassphrase(passphrase, salt, iterations) {
-  const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, [
+    'deriveKey',
+  ]);
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
 }
 
 async function kekFromRecovery(codeBytes, salt) {
   const base = await crypto.subtle.importKey('raw', codeBytes, 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'HKDF', salt, info: enc.encode('ast-logs:recovery-kek'), hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
 }
 
 async function wrap(kek, bytes) {
   const iv = rand(12);
-  return { iv, ct: new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, kek, bytes)) };
+  return {
+    iv,
+    ct: new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, kek, bytes)),
+  };
 }
 
 async function unwrap(kek, { iv, ct }) {
@@ -49,7 +62,9 @@ export function generateRecoveryCode() {
 }
 
 function parseRecoveryCode(code) {
-  const hex = String(code).replace(/[^0-9a-f]/gi, '').toLowerCase();
+  const hex = String(code)
+    .replace(/[^0-9a-f]/gi, '')
+    .toLowerCase();
   if (hex.length !== 32) throw new Error('invalid recovery code');
   return Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16));
 }
@@ -108,7 +123,11 @@ export async function rotateRecoveryCode(record, dek, passphrase) {
 }
 
 // .astlogs backup: fresh salt and nonce per export; header is authenticated as AAD.
-export async function encryptBackup(passphrase, plaintext, { iterations = PBKDF2_MIN_ITERATIONS } = {}) {
+export async function encryptBackup(
+  passphrase,
+  plaintext,
+  { iterations = PBKDF2_MIN_ITERATIONS } = {},
+) {
   assertPassphrase(passphrase);
   const salt = rand(16);
   const iv = rand(12);
@@ -121,8 +140,9 @@ export async function encryptBackup(passphrase, plaintext, { iterations = PBKDF2
   header.set(salt, 11);
   header.set(iv, 27);
   const kek = await kekFromPassphrase(passphrase, salt, iterations);
-  const ct = new Uint8Array(await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData: header }, kek, plaintext));
+  const ct = new Uint8Array(
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: header }, kek, plaintext),
+  );
   const out = new Uint8Array(HEADER_LEN + ct.length);
   out.set(header);
   out.set(ct, HEADER_LEN);
@@ -143,8 +163,9 @@ export async function decryptBackup(passphrase, bytes) {
   const ct = bytes.subarray(HEADER_LEN);
   const kek = await kekFromPassphrase(passphrase, salt, iterations);
   try {
-    return new Uint8Array(await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv, additionalData: header }, kek, ct));
+    return new Uint8Array(
+      await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: header }, kek, ct),
+    );
   } catch {
     throw new Error('wrong passphrase or corrupted backup');
   }

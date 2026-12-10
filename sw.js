@@ -46,19 +46,27 @@ function withTimeout(promise, ms) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('timeout')), ms);
     promise.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error) => { clearTimeout(timer); reject(error); },
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
     );
   });
 }
 
 async function precache() {
   const cache = await caches.open(CACHE);
-  await Promise.all(STATIC.map(async (path) => {
-    const response = await fetch(fresh(path));
-    if (!shouldStore(response)) throw new Error(`Could not cache ${path}`);
-    await cache.put(path, response);
-  }));
+  await Promise.all(
+    STATIC.map(async (path) => {
+      const response = await fetch(fresh(path));
+      if (!shouldStore(response)) throw new Error(`Could not cache ${path}`);
+      await cache.put(path, response);
+    }),
+  );
 }
 
 self.addEventListener('install', (event) => {
@@ -66,9 +74,14 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
-    .then(() => self.clients.claim()));
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+      )
+      .then(() => self.clients.claim()),
+  );
 });
 
 self.addEventListener('fetch', (event) => {
@@ -85,9 +98,11 @@ async function handle(event, request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(key);
   const pending = fetch(fresh(request.url));
-  const storeLater = pending.then((response) => {
-    if (shouldStore(response)) return cache.put(key, response.clone());
-  }).catch(() => {});
+  const storeLater = pending
+    .then((response) => {
+      if (shouldStore(response)) return cache.put(key, response.clone());
+    })
+    .catch(() => {});
   try {
     const response = cached ? await withTimeout(pending, NETWORK_WAIT_MS) : await pending;
     event.waitUntil(storeLater);

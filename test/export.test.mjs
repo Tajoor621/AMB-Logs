@@ -17,10 +17,19 @@ test('A4 statement is clean paper and carries the AST-Logs logo', () => {
     business: 'Noor Fleet',
     currency: 'AED',
     logoHref: 'data:image/jpeg;base64,AAAA',
-    meta: [['Client', 'Amina'], ['Period', '2026-01-01 to 2026-01-31']],
+    meta: [
+      ['Client', 'Amina'],
+      ['Period', '2026-01-01 to 2026-01-31'],
+    ],
     columns: ['Date', 'Item', 'Note', 'Amount'],
-    rows: [['2026-01-04', 'Fare', 'Airport', 120.5], ['2026-01-06', 'Payment', 'cash', -40]],
-    totals: [['Opening', 0], ['Closing', 80.5]],
+    rows: [
+      ['2026-01-04', 'Fare', 'Airport', 120.5],
+      ['2026-01-06', 'Payment', 'cash', -40],
+    ],
+    totals: [
+      ['Opening', 0],
+      ['Closing', 80.5],
+    ],
     footer: 'This statement reflects direct fares only.',
   });
   assert.match(html, /size:\s*A4/);
@@ -49,7 +58,16 @@ test('A4 receipts are one clean slip per payment', () => {
     business: 'Noor Fleet',
     currency: 'AED',
     footer: 'Private copy.',
-    slips: [{ number: 'RCT-20260106-abcd', date: '2026-01-06', client: 'Amina & Co', method: 'cash', amount: 40, note: 'Shift' }],
+    slips: [
+      {
+        number: 'RCT-20260106-abcd',
+        date: '2026-01-06',
+        client: 'Amina & Co',
+        method: 'cash',
+        amount: 40,
+        note: 'Shift',
+      },
+    ],
   });
   assert.match(html, /Official receipt/);
   assert.ok(html.includes('Amina &' + 'amp; Co'));
@@ -58,30 +76,41 @@ test('A4 receipts are one clean slip per payment', () => {
 });
 
 test('Excel sheet embeds the AST-Logs logo and keeps amounts numeric', () => {
-  const bytes = excelWorkbook([
-    {
-      name: 'Statement',
-      rows: [
-        [{ v: 'AST-Logs', header: true }],
-        ['Client', 'Amina'],
-        ['Date', 'Item', 'Note', 'Amount'],
-        ['2026-01-04', 'Fare', '=cmd', 120.5],
-      ],
-    },
-    { name: 'Receipts', rows: [[{ v: 'Receipts', header: true }], ['RCT-1', 'Amina', 40]] },
-  ], logo);
+  const bytes = excelWorkbook(
+    [
+      {
+        name: 'Statement',
+        rows: [
+          [{ v: 'AST-Logs', header: true }],
+          ['Client', 'Amina'],
+          ['Date', 'Item', 'Note', 'Amount'],
+          ['2026-01-04', 'Fare', '=cmd', 120.5],
+        ],
+      },
+      { name: 'Receipts', rows: [[{ v: 'Receipts', header: true }], ['RCT-1', 'Amina', 40]] },
+    ],
+    logo,
+  );
   const dir = mkdtempSync(join(tmpdir(), 'ast-xlsx-'));
   const file = join(dir, 'book.xlsx');
-  execFileSync('python3', ['-c', 'import sys; open(sys.argv[1],"wb").write(sys.stdin.buffer.read())', file], { input: bytes });
+  execFileSync(
+    'python3',
+    ['-c', 'import sys; open(sys.argv[1],"wb").write(sys.stdin.buffer.read())', file],
+    { input: bytes },
+  );
   const listing = execFileSync('unzip', ['-l', file], { encoding: 'utf8' });
   assert.match(listing, /xl\/media\/logo\.jpg/);
   assert.match(listing, /xl\/drawings\/drawing1\.xml/);
   assert.match(listing, /xl\/drawings\/drawing2\.xml/);
-  const sheet = execFileSync('unzip', ['-p', file, 'xl/worksheets/sheet1.xml'], { encoding: 'utf8' });
+  const sheet = execFileSync('unzip', ['-p', file, 'xl/worksheets/sheet1.xml'], {
+    encoding: 'utf8',
+  });
   assert.match(sheet, /AST-Logs/);
   assert.match(sheet, /<v>120\.5<\/v>/);
   assert.ok(sheet.includes('&' + '#39;=cmd'));
-  const drawing = execFileSync('unzip', ['-p', file, 'xl/drawings/drawing1.xml'], { encoding: 'utf8' });
+  const drawing = execFileSync('unzip', ['-p', file, 'xl/drawings/drawing1.xml'], {
+    encoding: 'utf8',
+  });
   assert.match(drawing, /AST-Logs logo/);
   execFileSync('unzip', ['-t', file], { encoding: 'utf8' });
 });
@@ -93,8 +122,19 @@ test('cash book balance matches the client ledger with the sign flipped', () => 
     to: '2026-10-30',
     opening: 10000,
     lines: [
-      { type: 'fare', business_date: '2026-10-26', amount_minor: 12000, description: 'Home - Office - Home' },
-      { type: 'receipt', business_date: '2026-10-28', amount_minor: 6000, description: '', payment_method: 'cash' },
+      {
+        type: 'fare',
+        business_date: '2026-10-26',
+        amount_minor: 12000,
+        description: 'Home - Office - Home',
+      },
+      {
+        type: 'receipt',
+        business_date: '2026-10-28',
+        amount_minor: 6000,
+        description: '',
+        payment_method: 'cash',
+      },
     ],
   });
   assert.equal(book.asOf, '30-Oct-2026');
@@ -106,7 +146,11 @@ test('cash book balance matches the client ledger with the sign flipped', () => 
   assert.equal(book.rows[2].cashIn, 60);
   assert.equal(book.rows[2].notes, 'cash');
   assert.equal(book.rows[2].balance, -160);
-  assert.deepEqual(book.summary, [['Total', 220], ['Received', 60], ['Balance', -160]]);
+  assert.deepEqual(book.summary, [
+    ['Total', 220],
+    ['Received', 60],
+    ['Balance', -160],
+  ]);
   assert.equal(book.closing, -160);
 });
 
@@ -116,7 +160,13 @@ test('cash book statement is the A4 paper layout and paints cash out pink', () =
     title: 'Springs 15',
     asOf: '30-Oct-2026',
     rows: [
-      { date: '26-Oct-2026', notes: 'Home - Office - Home', cashIn: null, cashOut: 120, balance: -120 },
+      {
+        date: '26-Oct-2026',
+        notes: 'Home - Office - Home',
+        cashIn: null,
+        cashOut: 120,
+        balance: -120,
+      },
       { date: '27-Oct-2026', notes: 'Office - Home', cashIn: null, cashOut: 60, balance: -180 },
     ],
     summary: [['Total', 180]],
@@ -133,17 +183,31 @@ test('cash book statement is the A4 paper layout and paints cash out pink', () =
   assert.match(html, /size:\s*A4/);
   assert.equal(html.includes('<nav'), false);
   assert.equal(html.includes('data-act'), false);
-  const bytes = excelWorkbook([{
-    name: 'Statement',
-    rows: [
-      [{ v: 'Date', header: true }, { v: 'Cash Out', header: true }],
-      ['26-Oct-2026', { v: 120, out: true }],
+  const bytes = excelWorkbook(
+    [
+      {
+        name: 'Statement',
+        rows: [
+          [
+            { v: 'Date', header: true },
+            { v: 'Cash Out', header: true },
+          ],
+          ['26-Oct-2026', { v: 120, out: true }],
+        ],
+      },
     ],
-  }], logo);
+    logo,
+  );
   const dir = mkdtempSync(join(tmpdir(), 'ast-cash-'));
   const file = join(dir, 'book.xlsx');
-  execFileSync('python3', ['-c', 'import sys; open(sys.argv[1],"wb").write(sys.stdin.buffer.read())', file], { input: bytes });
-  const sheet = execFileSync('unzip', ['-p', file, 'xl/worksheets/sheet1.xml'], { encoding: 'utf8' });
+  execFileSync(
+    'python3',
+    ['-c', 'import sys; open(sys.argv[1],"wb").write(sys.stdin.buffer.read())', file],
+    { input: bytes },
+  );
+  const sheet = execFileSync('unzip', ['-p', file, 'xl/worksheets/sheet1.xml'], {
+    encoding: 'utf8',
+  });
   const styles = execFileSync('unzip', ['-p', file, 'xl/styles.xml'], { encoding: 'utf8' });
   assert.match(sheet, /s="3"/);
   assert.match(sheet, /<v>120<\/v>/);

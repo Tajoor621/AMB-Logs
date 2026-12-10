@@ -26,36 +26,86 @@ function publicOnly(jwk) {
 }
 
 export async function fingerprint(publicJwk) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(`${publicJwk.crv}:${publicJwk.x}:${publicJwk.y}`)));
-  const hex = [...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const digest = new Uint8Array(
+    await crypto.subtle.digest(
+      'SHA-256',
+      text.encode(`${publicJwk.crv}:${publicJwk.x}:${publicJwk.y}`),
+    ),
+  );
+  const hex = [...digest.slice(0, 8)]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
   return hex.match(/.{4}/g).join('-');
 }
 
 export async function createSigningKey() {
-  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+    'verify',
+  ]);
   const privateJwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
   const publicJwk = publicOnly(await crypto.subtle.exportKey('jwk', pair.publicKey));
   return { publicJwk, privateJwk, fingerprint: await fingerprint(publicJwk) };
 }
 
 export function statementPayload({ business, currency, number, client, from, to, rows, summary }) {
-  return { v: 1, kind: 'statement', business: business || '', currency: currency || '', number: number || '', client: client || '', from: from || '', to: to || '', rows: rows || [], summary: summary || [] };
+  return {
+    v: 1,
+    kind: 'statement',
+    business: business || '',
+    currency: currency || '',
+    number: number || '',
+    client: client || '',
+    from: from || '',
+    to: to || '',
+    rows: rows || [],
+    summary: summary || [],
+  };
 }
 
 export function receiptsPayload({ business, currency, client, from, to, slips }) {
-  return { v: 1, kind: 'receipts', business: business || '', currency: currency || '', client: client || '', from: from || '', to: to || '', slips: slips || [] };
+  return {
+    v: 1,
+    kind: 'receipts',
+    business: business || '',
+    currency: currency || '',
+    client: client || '',
+    from: from || '',
+    to: to || '',
+    slips: slips || [],
+  };
 }
 
 export async function signPayload(privateJwk, payload) {
-  const key = await crypto.subtle.importKey('jwk', privateJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, canonicalBytes(payload)));
+  const key = await crypto.subtle.importKey(
+    'jwk',
+    privateJwk,
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign'],
+  );
+  const sig = new Uint8Array(
+    await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, canonicalBytes(payload)),
+  );
   return bytesToB64url(sig);
 }
 
 export async function verifyPayload(publicJwk, payload, signature) {
   try {
-    const key = await crypto.subtle.importKey('jwk', publicOnly(publicJwk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, b64urlToBytes(signature), canonicalBytes(payload));
+    const key = await crypto.subtle.importKey(
+      'jwk',
+      publicOnly(publicJwk),
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify'],
+    );
+    return await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      key,
+      b64urlToBytes(signature),
+      canonicalBytes(payload),
+    );
   } catch {
     return false;
   }
@@ -74,8 +124,17 @@ export async function verifyBlock(block, expectedFingerprint) {
   if (fp !== block.fingerprint) return { ok: false, message: 'The signature block was altered.' };
   const math = await verifyPayload(block.publicJwk, block.payload, block.signature);
   if (!math) return { ok: false, message: 'This file was changed after it was signed.' };
-  if (!expectedFingerprint) return { ok: false, message: 'The signature is valid, but this vault has no signing key yet. Export once from this device, or restore the backup that signed the file.' };
-  if (fp !== expectedFingerprint) return { ok: false, message: `The signature is valid, but it was not made by this vault (${fp}).` };
+  if (!expectedFingerprint)
+    return {
+      ok: false,
+      message:
+        'The signature is valid, but this vault has no signing key yet. Export once from this device, or restore the backup that signed the file.',
+    };
+  if (fp !== expectedFingerprint)
+    return {
+      ok: false,
+      message: `The signature is valid, but it was not made by this vault (${fp}).`,
+    };
   return { ok: true, message: `Verified. Signed by this vault · ${fp}`, payload: block.payload };
 }
 
@@ -97,14 +156,23 @@ function unzipStored(buf) {
   while (p + 30 <= buf.length) {
     const sig = view.getUint32(p, true);
     if (sig === 0x06054b50 || sig === 0x02014b50) break;
-    if (sig !== 0x04034b50) throw new Error('This Excel file was rewritten and cannot be verified. Use the original download or the A4 file.');
+    if (sig !== 0x04034b50)
+      throw new Error(
+        'This Excel file was rewritten and cannot be verified. Use the original download or the A4 file.',
+      );
     const method = view.getUint16(p + 8, true);
     const size = view.getUint32(p + 18, true);
     const nameLen = view.getUint16(p + 26, true);
     const extra = view.getUint16(p + 28, true);
     const start = p + 30 + nameLen + extra;
-    if (method !== 0) throw new Error('This Excel file was rewritten and cannot be verified. Use the original download or the A4 file.');
-    files.push({ name: new TextDecoder().decode(buf.subarray(p + 30, p + 30 + nameLen)), data: buf.subarray(start, start + size) });
+    if (method !== 0)
+      throw new Error(
+        'This Excel file was rewritten and cannot be verified. Use the original download or the A4 file.',
+      );
+    files.push({
+      name: new TextDecoder().decode(buf.subarray(p + 30, p + 30 + nameLen)),
+      data: buf.subarray(start, start + size),
+    });
     p = start + size;
   }
   return files;
@@ -123,14 +191,20 @@ function xmlTexts(xml) {
 
 function parseSeal(raw) {
   let block;
-  try { block = JSON.parse(raw); } catch { throw new Error('The signature block is unreadable.'); }
+  try {
+    block = JSON.parse(raw);
+  } catch {
+    throw new Error('The signature block is unreadable.');
+  }
   return block;
 }
 
 export function readSignedBytes(bytes) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (data.length >= 2 && data[0] === 0x50 && data[1] === 0x4b) {
-    const texts = unzipStored(data).flatMap((file) => (file.name.startsWith('xl/worksheets/') ? xmlTexts(new TextDecoder().decode(file.data)) : []));
+    const texts = unzipStored(data).flatMap((file) =>
+      file.name.startsWith('xl/worksheets/') ? xmlTexts(new TextDecoder().decode(file.data)) : [],
+    );
     const hit = texts.find((t) => t.startsWith('ASTSIG1:'));
     if (!hit) throw new Error('This file has no AST-Logs signature.');
     return parseSeal(hit.slice('ASTSIG1:'.length));
