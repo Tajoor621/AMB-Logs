@@ -7,6 +7,8 @@ const CACHE = 'ast-logs-static-v11';
 const NETWORK_WAIT_MS = 3000;
 const STATIC = [
   './index.html',
+  './app.js',
+  './app.css',
   './taxi.mjs',
   './src/domain/ledger.mjs',
   './src/domain/validate.mjs',
@@ -15,7 +17,10 @@ const STATIC = [
   './src/domain/money.mjs',
   './src/domain/revise.mjs',
   './src/security/sign.mjs',
+  './src/security/vault.mjs',
+  './src/security/passphrase.mjs',
   './src/export/documents.mjs',
+  './src/export/cells.mjs',
   './src/sw-policy.js',
   './manifest.webmanifest',
   './icon.svg',

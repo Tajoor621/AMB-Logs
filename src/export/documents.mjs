@@ -1,6 +1,8 @@
 // AST-Logs logo is integrated here: A4 paper and Excel sheets embed logo.jpg.
 // Pure builders. No DOM, no network. Amounts in sheet rows are numbers.
 
+import { neutralizeCell } from './cells.mjs';
+
 const text = new TextEncoder();
 
 export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AST-Logs logo"><rect width="64" height="64" rx="14" fill="#173b86"/><path d="M10 40h44" stroke="#d4b06a" stroke-width="2" stroke-linecap="round"/><path d="M16 38c2-8 6-12 10-12h14c6 0 9 4 11 12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><circle cx="22" cy="40" r="3.2" fill="#173b86" stroke="#fff" stroke-width="2"/><circle cx="44" cy="40" r="3.2" fill="#173b86" stroke="#fff" stroke-width="2"/></svg>`;
@@ -12,8 +14,8 @@ const esc = (s) =>
   );
 
 function safeText(value) {
-  const s = String(value ?? '');
-  return /^[=+\-@]/.test(s) ? `'${s}` : s;
+  const safe = neutralizeCell(value);
+  return typeof safe === 'number' ? String(safe) : safe;
 }
 
 function colName(index) {

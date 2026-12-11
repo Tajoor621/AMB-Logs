@@ -35,7 +35,12 @@ test('the HTML shell is not used in place of a script', () => {
 
 function localImports(file) {
   const text = readFileSync(file, 'utf8');
-  return [...text.matchAll(/(?:from\s+|importScripts\(\s*)'(\.[^']+)'/g)].map((match) => match[1]);
+  const fromModules = [...text.matchAll(/from\s+'(\.[^']+)'/g)].map((match) => match[1]);
+  const scripts = [...text.matchAll(/importScripts\(\s*'(\.[^']+)'/g)].map((match) => match[1]);
+  const assets = file.endsWith('.html')
+    ? [...text.matchAll(/(?:src|href)="(\.\/[^"]+\.(?:js|mjs|css))"/g)].map((match) => match[1])
+    : [];
+  return [...fromModules, ...scripts, ...assets];
 }
 
 function walk(file, seen = new Set()) {

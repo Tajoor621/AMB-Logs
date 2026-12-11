@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "node --check taxi.mjs && node --check src/domain/ledger.mjs && node --check src/domain/validate.mjs && node --check src/domain/sha256.mjs && node --check src/domain/audit.mjs && node --check src/domain/money.mjs && node --check src/domain/revise.mjs && node --check src/security/sign.mjs && node --check src/security/vault.mjs && node --check src/export/documents.mjs && node --check src/sw-policy.js && node --check sw.js && node scripts/check-inline.mjs"
+    "check": "node --check taxi.mjs && node --check app.js && node --check src/domain/ledger.mjs && node --check src/domain/validate.mjs && node --check src/domain/sha256.mjs && node --check src/domain/audit.mjs && node --check src/domain/money.mjs && node --check src/domain/revise.mjs && node --check src/security/sign.mjs && node --check src/security/vault.mjs && node --check src/security/passphrase.mjs && node --check src/export/documents.mjs && node --check src/export/cells.mjs && node --check src/sw-policy.js && node --check sw.js && node scripts/check-inline.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

@@ -8,6 +8,7 @@ import {
   rotateRecoveryCode,
   encryptBackup,
   decryptBackup,
+  changePassphrase,
 } from '../src/security/vault.mjs';
 
 const PASS = 'correct horse battery';
@@ -25,7 +26,55 @@ test('wrong passphrase is rejected', async () => {
 });
 
 test('short passphrase is refused at creation', async () => {
-  await assert.rejects(createVault('short'), /at least 10/);
+  await assert.rejects(createVault('short'), /at least 12/);
+  await assert.rejects(createVault('12345678901'), /at least 12/);
+});
+
+test('a passphrase that matches the business name is refused', async () => {
+  await assert.rejects(
+    createVault('Northwind Cars', { businessName: 'northwind cars' }),
+    /business name/,
+  );
+});
+
+test('a wrong passphrase cannot rotate the recovery code', async () => {
+  const v = await createVault(PASS);
+  await assert.rejects(
+    rotateRecoveryCode(v.record, v.dek, 'not the passphrase'),
+    /wrong passphrase/,
+  );
+  assert.ok(bytesEq(await unlockWithRecovery(v.record, v.recoveryCode), v.dek));
+});
+
+test('changing the passphrase keeps the same DEK and recovery code', async () => {
+  const v = await createVault(PASS);
+  const next = 'a different longer passphrase';
+  const changed = await changePassphrase(v.record, v.dek, PASS, next, { businessName: 'Fleet' });
+  assert.ok(bytesEq(await unlockWithPassphrase(changed.record, next), v.dek));
+  await assert.rejects(unlockWithPassphrase(changed.record, PASS), /wrong passphrase/);
+  assert.ok(bytesEq(await unlockWithRecovery(changed.record, v.recoveryCode), v.dek));
+  await assert.rejects(
+    changePassphrase(v.record, v.dek, 'wrong passphrase!!', next),
+    /wrong passphrase/,
+  );
+});
+
+test('a vault with too few PBKDF2 iterations does not open', async () => {
+  const v = await createVault(PASS);
+  const weak = { ...v.record, kdf: { ...v.record.kdf, iterations: 1000 } };
+  await assert.rejects(unlockWithPassphrase(weak, PASS), /minimum/);
+  const other = { ...v.record, kdf: { ...v.record.kdf, name: 'Argon2id' } };
+  await assert.rejects(unlockWithPassphrase(other, PASS), /unsupported KDF/);
+});
+
+test('a vault record that omits v and the KDF name still opens', async () => {
+  const v = await createVault(PASS);
+  const legacy = {
+    kdf: { iterations: v.record.kdf.iterations, salt: v.record.kdf.salt },
+    pass: v.record.pass,
+    recov: v.record.recov,
+  };
+  assert.ok(bytesEq(await unlockWithPassphrase(legacy, PASS), v.dek));
 });
 
 test('recovery code unlocks the same DEK', async () => {
@@ -68,6 +117,9 @@ test('tampering with backup ciphertext fails', async () => {
 
 test('non-AST-Logs and weak-KDF files are rejected before decryption', async () => {
   await assert.rejects(decryptBackup(PASS, new Uint8Array(64)), /not an AST-Logs backup/);
-  const blob = await encryptBackup(PASS, new Uint8Array([1]), { iterations: 1000 });
-  await assert.rejects(decryptBackup(PASS, blob), /too weak/);
+  const blob = await encryptBackup(PASS, new Uint8Array([1]));
+  const weak = new Uint8Array(blob);
+  new DataView(weak.buffer).setUint32(7, 1000);
+  await assert.rejects(decryptBackup(PASS, weak), /too weak/);
+  await assert.rejects(encryptBackup(PASS, new Uint8Array([1]), { iterations: 1000 }), /minimum/);
 });

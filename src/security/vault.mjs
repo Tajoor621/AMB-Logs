@@ -2,6 +2,8 @@
 // Uses only WebCrypto. Argon2id is NOT included yet (needs a WASM library);
 // PBKDF2-SHA256 at >= 600,000 iterations is used instead, as the spec allows.
 
+import { assertPassphrase } from './passphrase.mjs';
+
 const enc = new TextEncoder();
 export const PBKDF2_MIN_ITERATIONS = 600000;
 const MAGIC = enc.encode('ASTL');
@@ -13,9 +15,12 @@ const HEADER_LEN = 39;
 const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 const eq = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-function assertPassphrase(p) {
-  if (typeof p !== 'string' || p.length < 10) {
-    throw new Error('passphrase must be at least 10 characters');
+function assertKdf(record) {
+  const kdf = record?.kdf;
+  if (!kdf || typeof kdf !== 'object') throw new Error('unsupported KDF');
+  if (kdf.name && kdf.name !== 'PBKDF2-SHA256') throw new Error('unsupported KDF');
+  if (!Number.isInteger(kdf.iterations) || kdf.iterations < PBKDF2_MIN_ITERATIONS) {
+    throw new Error('PBKDF2 iterations below the minimum');
   }
 }
 
@@ -71,8 +76,14 @@ function parseRecoveryCode(code) {
 
 // Creates a vault. Returns the plaintext DEK (keep in memory only), the one-time
 // recovery code (show once), and the record to persist (no secrets in it).
-export async function createVault(passphrase, { iterations = PBKDF2_MIN_ITERATIONS } = {}) {
-  assertPassphrase(passphrase);
+export async function createVault(
+  passphrase,
+  { iterations = PBKDF2_MIN_ITERATIONS, businessName } = {},
+) {
+  assertPassphrase(passphrase, businessName);
+  if (!Number.isInteger(iterations) || iterations < PBKDF2_MIN_ITERATIONS) {
+    throw new Error('PBKDF2 iterations below the minimum');
+  }
   const dek = rand(32);
   const recoveryCode = generateRecoveryCode();
   const { record } = await buildRecords(dek, passphrase, recoveryCode, iterations);
@@ -95,6 +106,7 @@ async function buildRecords(dek, passphrase, recoveryCode, iterations) {
 }
 
 export async function unlockWithPassphrase(record, passphrase) {
+  assertKdf(record);
   const kek = await kekFromPassphrase(passphrase, record.kdf.salt, record.kdf.iterations);
   try {
     return await unwrap(kek, record.pass);
@@ -122,6 +134,31 @@ export async function rotateRecoveryCode(record, dek, passphrase) {
   return { recoveryCode, record: { ...record, recov: { salt: rSalt, ...recov } } };
 }
 
+export async function changePassphrase(
+  record,
+  dek,
+  current,
+  next,
+  { businessName, iterations = PBKDF2_MIN_ITERATIONS } = {},
+) {
+  assertPassphrase(next, businessName);
+  if (!Number.isInteger(iterations) || iterations < PBKDF2_MIN_ITERATIONS) {
+    throw new Error('PBKDF2 iterations below the minimum');
+  }
+  const check = await unlockWithPassphrase(record, current);
+  if (!eq(check, dek)) throw new Error('DEK mismatch');
+  const salt = rand(16);
+  const pass = await wrap(await kekFromPassphrase(next, salt, iterations), dek);
+  return {
+    record: {
+      ...record,
+      v: record.v || 1,
+      kdf: { name: 'PBKDF2-SHA256', iterations, salt },
+      pass,
+    },
+  };
+}
+
 // .astlogs backup: fresh salt and nonce per export; header is authenticated as AAD.
 export async function encryptBackup(
   passphrase,
@@ -129,6 +166,9 @@ export async function encryptBackup(
   { iterations = PBKDF2_MIN_ITERATIONS } = {},
 ) {
   assertPassphrase(passphrase);
+  if (!Number.isInteger(iterations) || iterations < PBKDF2_MIN_ITERATIONS) {
+    throw new Error('PBKDF2 iterations below the minimum');
+  }
   const salt = rand(16);
   const iv = rand(12);
   const header = new Uint8Array(HEADER_LEN);

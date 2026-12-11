@@ -1,0 +1,20 @@
+{
+  "passphrase": "correct horse battery",
+  "record": {
+    "v": 1,
+    "kdf": {
+      "name": "PBKDF2-SHA256",
+      "iterations": 600000,
+      "salt": "nlBDUe3jIwMIxHusl/YVfA=="
+    },
+    "pass": {
+      "iv": "aILApduQB7jhVnsa",
+      "ct": "IfLq4YJ3byBd8oEg0Hc/S/NQFKjK2/8GT/kouqKLj9HIuFV/8Rqe4KJefYX4HU4q"
+    },
+    "recov": {
+      "salt": "iZ3hahD6Hn0DwBKWTRuppQ==",
+      "iv": "2lfqjNkXwkArNQtq",
+      "ct": "wvdWloOG1HeIqu2mVV0pz/YQCiizv4qzeXOuWk3v42GJhgvFZP6QYqMgcTz9FlLh"
+    }
+  }
+}

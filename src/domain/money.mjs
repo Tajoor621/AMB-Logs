@@ -1,6 +1,10 @@
 // AST-Logs logo is integrated here: amounts parsed here are the figures printed with the logo.
 
 export function toMinor(value) {
+  if (typeof value === 'number' && (!Number.isFinite(value) || value < 0)) {
+    throw new Error('Enter an amount such as 12.50');
+  }
+  if (typeof value === 'bigint') throw new Error('Enter an amount such as 12.50');
   let text = String(value ?? '')
     .trim()
     .replace(/\s/g, '');

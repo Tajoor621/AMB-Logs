@@ -12,6 +12,10 @@ test('amounts accept plain, decimal, comma, and thousands forms', () => {
   assert.equal(toMinor('1,234.50'), 123450);
   assert.throws(() => toMinor('12.555'), /12\.50/);
   assert.throws(() => toMinor('-1'), /12\.50/);
+  assert.throws(() => toMinor(NaN), /12\.50/);
+  assert.throws(() => toMinor(Infinity), /12\.50/);
+  assert.throws(() => toMinor(-1), /12\.50/);
+  assert.throws(() => toMinor(Number.MAX_VALUE), /too large|12\.50/);
 });
 
 test('correcting a taxi fare updates its driver share', () => {
