@@ -1,7 +1,6 @@
 // AST-Logs logo is integrated here: statement totals this module produces are printed with the logo on A4 paper and Excel sheets.
 // All amounts are integer minor units (for example, cents).
-// Pure functions: no I/O, no globals. Entries are plain objects shaped like the
-// `entries` and `clients` tables in AST-Logs_Spec_v1.1.md section 2.
+// Pure functions: no I/O, no globals. Entries are plain objects. The shapes are described in docs/ARCHITECTURE.md.
 
 const sum = (list) => list.reduce((t, e) => t + e.amount_minor, 0);
 

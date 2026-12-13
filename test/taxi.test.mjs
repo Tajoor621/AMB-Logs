@@ -6,7 +6,7 @@ import {
   fleetNetMinor,
   validateTaxiAssignment,
   createTaxiRevenueEntry,
-} from '../taxi.mjs';
+} from '../src/domain/taxi.mjs';
 
 test('commission uses integer minor units and percent rounding', () => {
   assert.equal(taxiCommissionMinor(36000, 60), 21600);

@@ -215,7 +215,10 @@ test('cash book statement is the A4 paper layout and paints cash out pink', () =
 });
 
 test('the app offers A4 paper, Excel, and share for statements and receipts', async () => {
-  const html = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+  const files = ['../app.js', '../src/ui/reports.mjs', '../src/export/documents.mjs'];
+  const html = (
+    await Promise.all(files.map((file) => readFile(new URL(file, import.meta.url), 'utf8')))
+  ).join('\n');
   assert.match(html, /data-act="paper"/);
   assert.match(html, /data-act="sheet"/);
   assert.match(html, /data-act="share"/);

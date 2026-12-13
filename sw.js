@@ -1,47 +1,10 @@
 // AST-Logs logo is integrated here: the offline shell caches logo.png, logo.jpg, maskable icons, and the lockup.
 // Revalidate with the network. Do not trust the HTTP cache, store only a complete 200,
 // and never answer a failed script with the HTML page.
+// The file list and cache name come from sw-assets.json (package version plus a content hash).
 importScripts('./src/sw-policy.js');
 
-const CACHE = 'ast-logs-static-v11';
 const NETWORK_WAIT_MS = 3000;
-const STATIC = [
-  './index.html',
-  './app.js',
-  './app.css',
-  './taxi.mjs',
-  './src/domain/ledger.mjs',
-  './src/domain/validate.mjs',
-  './src/domain/sha256.mjs',
-  './src/domain/audit.mjs',
-  './src/domain/money.mjs',
-  './src/domain/revise.mjs',
-  './src/security/sign.mjs',
-  './src/security/vault.mjs',
-  './src/security/passphrase.mjs',
-  './src/export/documents.mjs',
-  './src/export/cells.mjs',
-  './src/sw-policy.js',
-  './manifest.webmanifest',
-  './icon.svg',
-  './logo.jpg',
-  './logo.png',
-  './lockup.jpg',
-  './apple-touch-icon.png',
-  './icons/icon-48.png',
-  './icons/icon-72.png',
-  './icons/icon-96.png',
-  './icons/icon-128.png',
-  './icons/icon-144.png',
-  './icons/icon-152.png',
-  './icons/icon-192.png',
-  './icons/icon-384.png',
-  './icons/icon-512.png',
-  './icons/maskable-192.png',
-  './icons/maskable-512.png',
-  './screenshots/wide.png',
-  './screenshots/narrow.png',
-];
 
 function fresh(url) {
   return new Request(url, { cache: 'no-cache', credentials: 'same-origin' });
@@ -63,15 +26,27 @@ function withTimeout(promise, ms) {
   });
 }
 
+async function loadManifest() {
+  const cached = await caches.match('./sw-assets.json');
+  if (cached) return cached.json();
+  const response = await fetch(fresh('./sw-assets.json'));
+  if (!response.ok) throw new Error('Missing cache manifest');
+  return response.json();
+}
+
 async function precache() {
-  const cache = await caches.open(CACHE);
+  const manifest = await loadManifest();
+  const cache = await caches.open(manifest.cache);
   await Promise.all(
-    STATIC.map(async (path) => {
+    manifest.assets.map(async (path) => {
       const response = await fetch(fresh(path));
       if (!shouldStore(response)) throw new Error(`Could not cache ${path}`);
       await cache.put(path, response);
     }),
   );
+  const listed = await fetch(fresh('./sw-assets.json'));
+  if (shouldStore(listed)) await cache.put('./sw-assets.json', listed);
+  return manifest.cache;
 }
 
 self.addEventListener('install', (event) => {
@@ -80,12 +55,13 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
-      )
-      .then(() => self.clients.claim()),
+    loadManifest().then(async (manifest) => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys.filter((key) => key !== manifest.cache).map((key) => caches.delete(key)),
+      );
+      await self.clients.claim();
+    }),
   );
 });
 
@@ -99,8 +75,9 @@ self.addEventListener('fetch', (event) => {
 
 async function handle(event, request) {
   const scope = self.registration.scope;
+  const manifest = await loadManifest();
   const key = cacheKey(request.url, { navigate: request.mode === 'navigate', scope });
-  const cache = await caches.open(CACHE);
+  const cache = await caches.open(manifest.cache);
   const cached = await cache.match(key);
   const pending = fetch(fresh(request.url));
   const storeLater = pending

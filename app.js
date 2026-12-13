@@ -1,11 +1,21 @@
-import { taxiCommissionMinor, createTaxiRevenueEntry, validateTaxiAssignment } from './taxi.mjs';
+import {
+  taxiCommissionMinor,
+  createTaxiRevenueEntry,
+  validateTaxiAssignment,
+} from './src/domain/taxi.mjs';
 import {
   a4Document,
   excelWorkbook,
   cashbookMarkup,
   cashbookFrom,
 } from './src/export/documents.mjs';
-import { balanceOn, statement as checkedStatement } from './src/domain/ledger.mjs';
+import {
+  balanceOn,
+  statement as checkedStatement,
+  receivablesAging,
+  AGING_BUCKETS,
+  voidEntry,
+} from './src/domain/ledger.mjs';
 import { validateBooks } from './src/domain/validate.mjs';
 import { appendAudit, verifyAudit, describeChange, auditExport } from './src/domain/audit.mjs';
 import { toMinor } from './src/domain/money.mjs';
@@ -30,6 +40,34 @@ import {
   sealJson,
   readSignedBytes,
 } from './src/security/sign.mjs';
+import { bind as bindSetup, setupView, handlers as setupHandlers } from './src/ui/setup.mjs';
+import {
+  bind as bindRecovery,
+  recoveryView,
+  handlers as recoveryHandlers,
+} from './src/ui/recovery.mjs';
+import {
+  bind as bindLock,
+  lockView,
+  brokenView,
+  handlers as lockHandlers,
+} from './src/ui/lock.mjs';
+import {
+  bind as bindDashboard,
+  dashboardView,
+  entryView,
+  handlers as dashboardHandlers,
+} from './src/ui/dashboard.mjs';
+import { bind as bindClients, clientsView, handlers as clientHandlers } from './src/ui/clients.mjs';
+import { bind as bindLedger, ledgerView, handlers as ledgerHandlers } from './src/ui/ledger.mjs';
+import { bind as bindReports, reportsView, handlers as reportHandlers } from './src/ui/reports.mjs';
+import { bind as bindTaxi, taxiView, handlers as taxiHandlers } from './src/ui/taxi.mjs';
+import {
+  bind as bindSettings,
+  settingsView,
+  handlers as settingsHandlers,
+} from './src/ui/settings.mjs';
+import { bind as bindBackups, handlers as backupHandlers } from './src/ui/backups.mjs';
 // AST-Logs logo is integrated in this module: header, letterhead, A4 paper, and Excel sheets.
 // ===== Helpers =====
 const $ = (s) => document.querySelector(s);
@@ -110,26 +148,8 @@ function pl(E, from, to) {
   };
 }
 function aging(c, E, asOf) {
-  const mine = E.filter((e) => e.client_id === c.id && !e.voided_at && e.business_date <= asOf);
-  let credit = sumOf(mine.filter((e) => e.type === 'receipt'));
-  const owed = c.opening_balance_minor > 0 ? [{ d: null, r: c.opening_balance_minor }] : [];
-  for (const f of mine.filter((e) => e.type === 'fare').sort(asc))
-    owed.push({ d: f.business_date, r: f.amount_minor });
-  const out = [0, 0, 0, 0, 0];
-  for (const it of owed) {
-    const take = Math.min(credit, it.r);
-    credit -= take;
-    const rem = it.r - take;
-    if (!rem) continue;
-    const days = it.d === null ? 999 : (Date.parse(asOf) - Date.parse(it.d)) / 864e5;
-    out[days <= 0 ? 0 : days <= 30 ? 1 : days <= 60 ? 2 : days <= 90 ? 3 : 4] += rem;
-  }
-  return out;
-}
-function voidIn(E, id, at) {
-  return E.map((e) =>
-    (e.id === id || e.fare_id === id) && !e.voided_at ? { ...e, voided_at: at } : e,
-  );
+  const report = receivablesAging(c, E, asOf);
+  return AGING_BUCKETS.map((bucket) => report.buckets[bucket]);
 }
 
 // ===== Crypto: vault.mjs is the only KDF and recovery implementation =====
@@ -742,482 +762,6 @@ async function openApp() {
 }
 
 // ===== Views =====
-function setupView() {
-  return `<div class="wrap card">${brandLockup}<h2>Create your vault</h2>
-<p class="muted">Your data is encrypted on this device. The passphrase unlocks it. If you forget it, only the recovery code you save below can restore access.</p>
-<form data-form="setup">
-<label>Business name</label><input name="biz" required>
-<label>Currency code (3 letters)</label><input name="cur" value="USD" maxlength="3" pattern="[A-Za-z]{3}" required>
-<label>Passphrase (at least 12 characters)</label><input name="pass" type="password" minlength="12" required autocomplete="new-password">
-<p data-meter class="muted" aria-live="polite"></p>
-<label>Confirm passphrase</label><input name="pass2" type="password" minlength="12" required autocomplete="new-password">
-<button class="p">Create vault</button></form></div>`;
-}
-function recoveryView() {
-  return `<div class="wrap card">${brandLockup}<h2>Save your recovery code</h2>
-<p>This code is shown once. Write it down and keep it apart from this device. It is the only way back in if you forget your passphrase.</p>
-<p class="big" style="word-break:break-all;letter-spacing:.06em">${esc(pending.code)}</p>
-<form data-form="ack"><label><input type="checkbox" required style="width:auto"> I have stored this code safely</label><button class="p">Continue</button></form></div>`;
-}
-function lockView() {
-  return `<div class="wrap card">${brandLockup}<h2>Unlock</h2>
-<form data-form="unlock"><label>Passphrase</label><input name="pass" type="password" autocomplete="current-password" required><button class="p">Unlock</button></form>
-<details style="margin-top:14px"><summary class="muted">Forgot passphrase? Use recovery code</summary>
-<form data-form="recover"><label>Recovery code</label><input name="code" required><button>Unlock with recovery code</button></form></details></div>`;
-}
-function brokenView() {
-  return `<div class="wrap card">${brandLockup}<h2>Books missing</h2>
-<p>The vault on this device has no encrypted books, so it cannot be opened.</p>
-<button class="d" data-act="erase-vault">Erase this device and start again</button></div>`;
-}
-function periodSplit(from, to) {
-  const rows = S.entries.filter(
-    (e) => !e.voided_at && e.business_date >= from && e.business_date <= to,
-  );
-  const client = sumOf(rows.filter((e) => e.type === 'fare' && !e.taxi_trip));
-  const taxi = sumOf(rows.filter((e) => e.type === 'fare' && e.taxi_trip));
-  const costs = sumOf(rows.filter((e) => e.type === 'expense' || e.type === 'commission'));
-  return { client, taxi, costs, net: client + taxi - costs };
-}
-function dashboardView() {
-  const t = localDate(),
-    cur = S.meta.currency,
-    month = t.slice(0, 8) + '01';
-  const today = periodSplit(t, t),
-    monthFig = periodSplit(month, t);
-  const owing = S.clients
-    .map((c) => ({ c, b: bal(c, S.entries, (e) => e.business_date <= t) }))
-    .filter((x) => x.b > 0)
-    .sort((a, b) => b.b - a.b);
-  const outstanding = owing.reduce((s, x) => s + x.b, 0);
-  const line = (fig) =>
-    `Client ${money(fig.client, cur)} · Taxi ${money(fig.taxi, cur)} · Costs ${money(fig.costs, cur)}`;
-  return `${auditBanner()}<div class="stats">
-<div class="card"><div class="muted">Outstanding</div><div class="big">${money(outstanding, cur)}</div></div>
-<div class="card"><div class="muted">Today</div><div class="big">${money(today.net, cur)}</div><p class="muted">${line(today)}</p></div>
-<div class="card"><div class="muted">This month</div><div class="big">${money(monthFig.net, cur)}</div><p class="muted">${line(monthFig)}</p></div></div>
-<div class="card"><h2>Quick actions</h2>
-<button class="p" data-act="new" data-type="fare">New fare</button><button data-act="nav" data-view="taxi">Taxi Fleet</button>
-<button data-act="new" data-type="receipt">Record payment</button>
-<button data-act="new" data-type="expense">Add expense</button></div>
-<div class="card"><h2>Clients owing</h2>${
-    owing.length
-      ? tbl(
-          [{ h: 'Client' }, { h: 'Balance', n: 1 }],
-          owing.map((x) => [
-            esc(x.c.name) + (x.c.is_active ? '' : ' <span class="muted">(inactive)</span>'),
-            money(x.b, cur),
-          ]),
-        )
-      : '<p class="muted">Nobody owes money right now.</p>'
-  }</div>`;
-}
-function entryView() {
-  const act = S.clients.filter((c) => c.is_active),
-    t = draftType,
-    cur = S.meta.currency;
-  const tabs = ['fare', 'receipt', 'expense']
-    .map(
-      (x) =>
-        `<button class="${x === t ? 'p' : ''}" data-act="type" data-type="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`,
-    )
-    .join(' ');
-  const needsClient = t !== 'expense';
-  if (needsClient && !act.length)
-    return '<div class="card"><h2>Record</h2><p>Add an active client first.</p></div>';
-  const fareOf = (c) => ((c.default_fare_minor || 0) / 100).toFixed(2);
-  const clientSel = `<div><label>Client</label><select name="client" required>${act.map((c) => `<option value="${c.id}" data-fare="${fareOf(c)}">${esc(c.name)}</option>`).join('')}</select></div>`;
-  const catSel = `<div><label>Category</label><select name="category">${CATS.map((c) => `<option>${c}</option>`).join('')}</select></div>`;
-  const fareValue = t === 'fare' && act[0]?.default_fare_minor ? ` value="${fareOf(act[0])}"` : '';
-  return `<div class="card"><h2>Record</h2><div>${tabs}</div>
-<form data-form="entry" data-type="${t}"><div class="row">
-${needsClient ? clientSel : catSel}
-<div><label>Date</label><input type="date" name="date" value="${localDate()}" required></div>
-<div><label>Amount (${esc(cur)})</label><input name="amount" inputmode="decimal" placeholder="0.00" required${fareValue}></div>
-${t === 'fare' ? '<div><label>Driver share % (optional)</label><input name="share" inputmode="decimal" placeholder="0"></div>' : ''}
-${t === 'receipt' ? '<div><label>Method</label><select name="method"><option>cash</option><option>card</option><option>bank</option></select></div>' : ''}
-</div><label>Note</label><input name="desc"><button class="p">Save ${t}</button></form></div>`;
-}
-function taxiView() {
-  S.vehicles ||= [];
-  S.drivers ||= [];
-  const cur = S.meta.currency,
-    today = localDate();
-  const taxiRows = S.entries.filter((e) => e.type === 'fare' && e.taxi_trip && !e.voided_at);
-  const todayRows = taxiRows.filter((e) => e.business_date === today);
-  const sum = (rows) => rows.reduce((n, e) => n + e.amount_minor, 0);
-  const revenue = sum(todayRows);
-  const commissions = S.entries
-    .filter(
-      (e) =>
-        e.type === 'commission' &&
-        !e.voided_at &&
-        e.business_date === today &&
-        todayRows.some((f) => f.id === e.fare_id),
-    )
-    .reduce((n, e) => n + e.amount_minor, 0);
-  const assigned = S.vehicles.filter(
-    (v) => v.driver_id && S.drivers.some((d) => d.id === v.driver_id && d.active),
-  ).length;
-  const driverOptions =
-    `<option value="">Unassigned</option>` +
-    S.drivers
-      .filter((d) => d.active)
-      .map((d) => `<option value="${d.id}">${esc(d.name)}</option>`)
-      .join('');
-  const vehicleOptions =
-    `<option value="">Select vehicle</option>` +
-    S.vehicles
-      .filter((v) => v.active)
-      .map((v) => `<option value="${v.id}">${esc(v.plate)} · ${esc(v.model)}</option>`)
-      .join('');
-  const driverName = (id) => S.drivers.find((d) => d.id === id)?.name || '—';
-  const vehicleName = (id) => S.vehicles.find((v) => v.id === id)?.plate || '—';
-  const tripsTable = taxiRows
-    .slice()
-    .sort(desc)
-    .slice(0, 100)
-    .map((e) => [
-      e.business_date,
-      esc(vehicleName(e.vehicle_id)),
-      esc(driverName(e.driver_id)),
-      esc(e.description || 'Daily revenue'),
-      money(e.amount_minor, cur),
-      money(e.driver_share_minor || 0, cur),
-    ]);
-  const monthStart = today.slice(0, 7) + '-01',
-    monthTaxi = taxiRows.filter((e) => e.business_date >= monthStart && e.business_date <= today);
-  const monthlyDriverRows = S.drivers
-    .map((d) => {
-      const entries = monthTaxi.filter((e) => e.driver_id === d.id),
-        gross = sum(entries),
-        share = sum(entries.map((e) => ({ amount_minor: e.driver_share_minor || 0 }))),
-        trips = entries.reduce((n, e) => n + (e.trip_count || 1), 0),
-        km = entries.reduce((n, e) => n + (e.distance_km || 0), 0);
-      return [
-        esc(d.name),
-        money(gross, cur),
-        money(share, cur),
-        money(gross - share, cur),
-        trips,
-        km.toFixed(1),
-      ];
-    })
-    .filter((r) => Number(r[1].replace(/[^0-9.]/g, '')) > 0);
-  const vehicleMonthRows = S.vehicles
-    .map((v) => {
-      const rows = monthTaxi.filter((e) => e.vehicle_id === v.id),
-        gross = sum(rows),
-        share = sum(rows.map((e) => ({ amount_minor: e.driver_share_minor || 0 }))),
-        expenses = sum(
-          S.entries.filter(
-            (e) =>
-              e.type === 'expense' &&
-              e.vehicle_id === v.id &&
-              !e.voided_at &&
-              e.business_date >= monthStart &&
-              e.business_date <= today,
-          ),
-        ),
-        distance = rows.reduce((n, e) => n + (e.distance_km || 0), 0);
-      return [
-        esc(v.plate),
-        esc(v.model),
-        money(gross, cur),
-        money(share, cur),
-        money(expenses, cur),
-        money(gross - share - expenses, cur),
-        distance.toFixed(1),
-      ];
-    })
-    .filter((r) => r[2] !== money(0, cur) || r[4] !== money(0, cur));
-  return `<div class="hero"><h2>Taxi Fleet Operations</h2><p class="muted">Fleet, driver, daily revenue and settlement workspace.</p><div class="toolbar"><span class="pill">${S.vehicles.length} vehicles</span><span class="pill">${S.drivers.filter((d) => d.active).length} active drivers</span></div></div>
-<div class="stats"><div class="card"><div class="muted">Revenue today</div><div class="big">${money(revenue, cur)}</div></div><div class="card"><div class="muted">Driver share today</div><div class="big">${money(commissions, cur)}</div></div><div class="card"><div class="muted">Fleet share today</div><div class="big">${money(revenue - commissions, cur)}</div></div><div class="card"><div class="muted">Vehicles assigned</div><div class="big">${assigned} / ${S.vehicles.length}</div></div></div>
-<div class="card"><h2>Record taxi revenue</h2><p class="muted">Individual trip or daily total. Driver share is automatically calculated and posted as commission.</p><form data-form="taxi"><div class="row"><div><label>Vehicle</label><select name="vehicle" required>${vehicleOptions}</select></div><div><label>Driver</label><select name="driver" required>${driverOptions}</select></div><div><label>Business date</label><input type="date" name="date" value="${today}" required></div><div><label>Revenue (${esc(cur)})</label><input name="amount" inputmode="decimal" placeholder="0.00" required></div><div><label>Driver share (%)</label><input name="share" inputmode="decimal" value="50" required></div><div><label>Trip count</label><input name="trips" type="number" min="1" value="1" required></div><div><label>Distance (km, optional)</label><input name="distance" type="number" min="0" step="0.1"></div></div><label>Notes / shift details</label><input name="desc" placeholder="Route, shift, trip summary…"><button class="p">Save taxi revenue</button></form></div>
-${(() => {
-  const alerts = S.vehicles.flatMap((v) => {
-    const list = [];
-    if (v.service_due_km && Number(v.odometer || 0) >= v.service_due_km)
-      list.push(`${esc(v.plate)}: service due at ${Number(v.service_due_km).toLocaleString()} km`);
-    for (const [label, date] of [
-      ['Insurance', v.insurance_expiry],
-      ['Registration', v.registration_expiry],
-    ])
-      if (date) {
-        const days = Math.ceil(
-          (Date.parse(date + 'T00:00:00') - Date.parse(today + 'T00:00:00')) / 86400000,
-        );
-        if (days < 0) list.push(`${esc(v.plate)}: ${label} expired ${Math.abs(days)} day(s) ago`);
-        else if (days <= 30) list.push(`${esc(v.plate)}: ${label} expires in ${days} day(s)`);
-      }
-    return list;
-  });
-  return alerts.length
-    ? `<div class="card"><h2>Fleet reminders</h2><ul>${alerts.map((a) => `<li class="err">${a}</li>`).join('')}</ul></div>`
-    : `<div class="card"><h2>Fleet reminders</h2><p class="ok">No service or document expiry reminders due within the next 30 days.</p></div>`;
-})()}
-<div class="card"><h2>Vehicle register</h2><form data-form="vehicle"><div class="row"><div><label>Registration / plate</label><input name="plate" required></div><div><label>Make / model</label><input name="model" required></div><div><label>Year</label><input name="year" type="number" min="1950" max="2100" placeholder="2022"></div><div><label>Assigned driver</label><select name="driver">${driverOptions}</select></div><div><label>Starting odometer (km)</label><input name="odo" type="number" min="0" value="0"></div><div><label>Service due at (km)</label><input name="serviceDue" type="number" min="0"></div><div><label>Insurance expiry</label><input name="insurance" type="date"></div><div><label>Registration expiry</label><input name="registration" type="date"></div></div><button class="p">Add vehicle</button></form>${
-    S.vehicles.length
-      ? tbl(
-          [
-            { h: 'Plate' },
-            { h: 'Vehicle' },
-            { h: 'Year' },
-            { h: 'Driver' },
-            { h: 'Odometer' },
-            { h: 'Service due' },
-            { h: 'Insurance expiry' },
-            { h: 'Registration expiry' },
-            { h: 'Status' },
-            { h: '' },
-          ],
-          S.vehicles.map((v) => [
-            esc(v.plate),
-            esc(v.model),
-            esc(v.year || '—'),
-            esc(driverName(v.driver_id)),
-            Number(v.odometer || 0).toLocaleString() + ' km',
-            v.service_due_km ? Number(v.service_due_km).toLocaleString() + ' km' : '—',
-            esc(v.insurance_expiry || '—'),
-            esc(v.registration_expiry || '—'),
-            v.active ? 'Active' : 'Inactive',
-            `<button data-act="edit-vehicle" data-id="${v.id}">Edit</button><form data-form="assign" data-vehicle="${v.id}" class="toolbar"><select name="driver">${driverOptions.replace('<option value="">Unassigned</option>', '<option value="">Unassigned</option>').replace('<option value="' + v.driver_id + '">', '<option value="' + v.driver_id + '" selected>')}</select><button>Assign</button></form><button data-act="veh-toggle" data-id="${v.id}">${v.active ? 'Deactivate' : 'Activate'}</button><button class="d" data-act="veh-delete" data-id="${v.id}">Remove</button>`,
-          ]),
-        )
-      : '<p class="muted">No vehicles registered.</p>'
-  }</div>
-${
-  taxiEdit?.kind === 'vehicle'
-    ? (() => {
-        const v = S.vehicles.find((x) => x.id === taxiEdit.id);
-        return v
-          ? `<div class="card"><h2>Edit vehicle</h2><form data-form="taxi-edit-vehicle" data-id="${v.id}"><div class="row"><div><label>Plate</label><input name="plate" value="${esc(v.plate)}" required></div><div><label>Make / model</label><input name="model" value="${esc(v.model)}" required></div><div><label>Year</label><input name="year" type="number" min="1950" max="2100" value="${v.year || ''}"></div><div><label>Driver assignment</label><select name="driver">${driverOptions.replace('<option value="">Unassigned</option>', '<option value="">Unassigned</option>').replace('<option value="' + v.driver_id + '">', '<option value="' + v.driver_id + '" selected>')}</select></div><div><label>Odometer (km)</label><input name="odo" type="number" min="${v.odometer || 0}" value="${v.odometer || 0}" required></div><div><label>Service due at (km)</label><input name="serviceDue" type="number" min="0" value="${v.service_due_km || ''}"></div><div><label>Insurance expiry</label><input name="insurance" type="date" value="${v.insurance_expiry || ''}"></div><div><label>Registration expiry</label><input name="registration" type="date" value="${v.registration_expiry || ''}"></div></div><button class="p">Save vehicle</button><button type="button" data-act="edit-cancel">Cancel</button></form></div>`
-          : '';
-      })()
-    : ''
-}
-<div class="card"><h2>Driver register</h2><form data-form="driver"><div class="row"><div><label>Driver name</label><input name="name" required></div><div><label>Phone</label><input name="phone"></div><div><label>Driver ID / reference</label><input name="ref"></div></div><button class="p">Add driver</button></form>${
-    S.drivers.length
-      ? tbl(
-          [{ h: 'Driver' }, { h: 'Phone' }, { h: 'Reference' }, { h: 'Status' }, { h: '' }],
-          S.drivers.map((d) => [
-            esc(d.name),
-            esc(d.phone || '—'),
-            esc(d.ref || '—'),
-            d.active ? 'Active' : 'Inactive',
-            `<button data-act="edit-driver" data-id="${d.id}">Edit</button><button data-act="driver-toggle" data-id="${d.id}">${d.active ? 'Deactivate' : 'Activate'}</button><button class="d" data-act="driver-delete" data-id="${d.id}">Remove</button>`,
-          ]),
-        )
-      : '<p class="muted">No drivers registered.</p>'
-  }</div>
-<div class="card"><h2>Driver settlements · Month to date</h2><p class="muted">Settlement view totals gross taxi revenue, driver share and fleet share for the current month.</p>${monthlyDriverRows.length ? tbl([{ h: 'Driver' }, { h: 'Gross revenue' }, { h: 'Driver share' }, { h: 'Fleet share' }, { h: 'Trips' }, { h: 'Distance km' }], monthlyDriverRows) : '<p class="muted">No taxi revenue recorded this month.</p>'}</div>
-<div class="card"><h2>Vehicle performance · Month to date</h2>${vehicleMonthRows.length ? tbl([{ h: 'Plate' }, { h: 'Vehicle' }, { h: 'Gross revenue' }, { h: 'Driver share' }, { h: 'Vehicle expenses' }, { h: 'Net fleet share' }, { h: 'Distance km' }], vehicleMonthRows) : '<p class="muted">No vehicle activity this month.</p>'}</div>
-<div class="card"><h2>Record vehicle expense</h2><form data-form="taxi-expense"><div class="row"><div><label>Vehicle</label><select name="vehicle">${vehicleOptions}</select></div><div><label>Expense category</label><select name="category">${CATS.map((c) => `<option value="${c}">${c}</option>`).join('')}</select></div><div><label>Date</label><input type="date" name="date" value="${today}" required></div><div><label>Amount (${esc(cur)})</label><input name="amount" inputmode="decimal" required placeholder="0.00"></div></div><label>Details / receipt reference</label><input name="desc"><button class="p">Save vehicle expense</button></form></div>
-${
-  taxiEdit?.kind === 'driver'
-    ? (() => {
-        const d = S.drivers.find((x) => x.id === taxiEdit.id);
-        return d
-          ? `<div class="card"><h2>Edit driver</h2><form data-form="taxi-edit-driver" data-id="${d.id}"><div class="row"><div><label>Driver name</label><input name="name" value="${esc(d.name)}" required></div><div><label>Phone</label><input name="phone" value="${esc(d.phone || '')}"></div><div><label>Reference</label><input name="ref" value="${esc(d.ref || '')}"></div></div><button class="p">Save driver</button><button type="button" data-act="edit-cancel">Cancel</button></form></div>`
-          : '';
-      })()
-    : ''
-}
-<div class="card"><h2>Taxi revenue history</h2><button data-act="taxi-csv">Export taxi CSV</button>${taxiRows.length ? tbl([{ h: 'Date' }, { h: 'Vehicle' }, { h: 'Driver' }, { h: 'Description' }, { h: 'Gross' }, { h: 'Driver share' }], tripsTable) : '<p class="muted">Records will appear after entries are saved.</p>'}</div>`;
-}
-
-function clientsView() {
-  const cur = S.meta.currency,
-    t = localDate();
-  const rows = S.clients.map((c) => [
-    esc(c.name) + (c.is_active ? '' : ' <span class="muted">(inactive)</span>'),
-    money(
-      bal(c, S.entries, (e) => e.business_date <= t),
-      cur,
-    ),
-    money(c.default_fare_minor, cur),
-    `<button data-act="client-edit" data-id="${c.id}">Edit</button><button data-act="toggle" data-id="${c.id}">${c.is_active ? 'Deactivate' : 'Reactivate'}</button>`,
-  ]);
-  const editing = clientEdit ? S.clients.find((c) => c.id === clientEdit) : null;
-  return `<div class="card"><h2>Add client</h2><form data-form="client"><div class="row">
-<div><label>Name</label><input name="name" required></div>
-<div><label>Phone</label><input name="phone"></div>
-<div><label>Default fare</label><input name="fare" inputmode="decimal" placeholder="0.00"></div>
-<div><label>Opening balance owed</label><input name="open" inputmode="decimal" placeholder="0.00"></div></div>
-<button class="p">Add client</button></form></div>
-<div class="card"><h2>Clients</h2>${S.clients.length ? tbl([{ h: 'Name' }, { h: 'Balance', n: 1 }, { h: 'Default fare', n: 1 }, { h: '' }], rows) : '<p class="muted">No clients yet.</p>'}</div>
-${editing ? `<div class="card"><h2>Edit client</h2><form data-form="client-edit" data-id="${editing.id}"><div class="row"><div><label>Client name</label><input name="name" value="${esc(editing.name)}" required></div><div><label>Phone</label><input name="phone" value="${esc(editing.phone || '')}"></div><div><label>Default fare (${esc(cur)})</label><input name="fare" inputmode="decimal" value="${(editing.default_fare_minor / 100).toFixed(2)}"></div></div><p class="muted">Opening balance and previous transactions are not changed.</p><button class="p">Save client</button><button type="button" data-act="client-edit-cancel">Cancel</button></form></div>` : ''}`;
-}
-function ledgerView() {
-  const cur = S.meta.currency,
-    name = (id) => S.clients.find((c) => c.id === id)?.name || '';
-  const q = ledgerQuery.trim().toLowerCase();
-  const rows = S.entries
-    .filter((e) => ledgerFilter === 'all' || e.type === ledgerFilter)
-    .filter((e) => {
-      if (!q) return true;
-      const blob = [
-        e.type,
-        e.business_date,
-        name(e.client_id),
-        e.category,
-        e.description,
-        (e.amount_minor / 100).toFixed(2),
-      ]
-        .join(' ')
-        .toLowerCase();
-      return blob.includes(q);
-    })
-    .sort(desc)
-    .slice(0, 300);
-  const body = rows
-    .map((e) => {
-      const actions = e.voided_at
-        ? '<span class="muted">voided</span>'
-        : `${e.type === 'commission' ? '' : `<button data-act="entry-edit" data-id="${e.id}">Correct</button>`}<button class="d" data-act="void" data-id="${e.id}">Void</button>`;
-      return `<tr class="${e.voided_at ? 'voided' : ''}"><td>${e.business_date}</td><td>${e.type}</td><td>${esc(name(e.client_id) || e.category || '')}</td><td>${esc(e.description || '')}</td><td class="n">${money(e.amount_minor, cur)}</td><td>${actions}</td></tr>`;
-    })
-    .join('');
-  const editing = entryEdit
-    ? S.entries.find((e) => e.id === entryEdit && !e.voided_at && e.type !== 'commission')
-    : null;
-  const share =
-    editing?.taxi_trip && editing.amount_minor
-      ? String(Math.round(((editing.driver_share_minor || 0) * 10000) / editing.amount_minor) / 100)
-      : '';
-  const editCard = editing
-    ? `<div class="card"><h2>Correct entry</h2><form data-form="entry-edit" data-id="${editing.id}"><div class="row">
-  <div><label>Date</label><input type="date" name="date" value="${esc(editing.business_date)}" required></div>
-  <div><label>Amount (${esc(cur)})</label><input name="amount" inputmode="decimal" value="${(editing.amount_minor / 100).toFixed(2)}" required></div>
-  ${editing.type === 'receipt' ? `<div><label>Method</label><select name="method">${['cash', 'card', 'bank'].map((m) => `<option ${m === editing.payment_method ? 'selected' : ''}>${m}</option>`).join('')}</select></div>` : ''}
-  ${editing.type === 'expense' ? `<div><label>Category</label><select name="category">${CATS.map((c) => `<option ${c === (editing.category || 'other') ? 'selected' : ''}>${c}</option>`).join('')}</select></div>` : ''}
-  ${editing.taxi_trip ? `<div><label>Driver share %</label><input name="share" inputmode="decimal" value="${esc(share)}" required></div><div><label>Trip count</label><input name="trips" type="number" min="1" value="${editing.trip_count || 1}" required></div>` : ''}
-  </div><label>Note</label><input name="desc" value="${esc(editing.description || '')}"><button class="p">Save correction</button><button type="button" data-act="entry-edit-cancel">Cancel</button></form></div>`
-    : '';
-  return `${editCard}<div class="card"><h2>Ledger</h2>
-<div class="row"><div><label>Show</label><select data-act="filter">${['all', 'fare', 'receipt', 'expense', 'commission'].map((x) => `<option value="${x}" ${x === ledgerFilter ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-<div><label>Search</label><input id="ledgerq" value="${esc(ledgerQuery)}" placeholder="Client, note, date, amount"></div></div>
-<p class="muted">${rows.length} shown. Correct a wrong date, amount, or note. Voiding keeps the row but removes it from totals. Driver-share rows follow their fare.</p>
-<div class="table-scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Client / category</th><th>Note</th><th class="n">Amount</th><th></th></tr></thead><tbody>${body || '<tr><td class="muted" colspan="6">No entries.</td></tr>'}</tbody></table></div></div>`;
-}
-function reportsView() {
-  const { from, to, invalid } = reportBounds(),
-    cur = S.meta.currency;
-  const people = S.clients.slice();
-  const p = invalid
-    ? { income: 0, clientIncome: 0, taxi: 0, byCat: {}, commission: 0, net: 0 }
-    : pl(S.entries, from, to);
-  const exportBar = (doc) => `<div class="toolbar">
-<button class="p" data-act="paper" data-doc="${doc}">A4 paper</button>
-<button data-act="sheet" data-doc="${doc}">Excel sheet</button>
-<button data-act="share" data-doc="${doc}" data-fmt="a4">Share A4</button>
-<button data-act="share" data-doc="${doc}" data-fmt="xlsx">Share Excel</button></div>`;
-  const chosen =
-    people.find((c) => c.id === repClient) || people.find((c) => c.is_active) || people[0];
-  let stHTML = invalid ? '<p class="err">From must be on or before To.</p>' : '';
-  if (!invalid && chosen) {
-    const st = { ...statement(chosen, S.entries, from, to, ''), name: chosen.name };
-    const book = cashbookFrom(st);
-    stHTML = `${cashbookMarkup({
-      title: book.title,
-      asOf: book.asOf,
-      logoHref: './logo.jpg',
-      currency: cur,
-      rows: book.rows,
-      summary: book.summary,
-      thanks: 'Thanks for your business',
-    })}
-  <p class="muted">Each fare is Cash Out and each payment is Cash In. The running balance is cash in minus cash out, so ${st.closing < 0 ? `this client has a credit of ${money(-st.closing, cur)}` : `this client owes ${money(st.closing, cur)}`} — the same figure as Clients. A4 and Excel use this book, carry the AST-Logs logo, and are digitally signed.</p>
-  ${exportBar('statement')}`;
-  }
-  const receiptCount =
-    !invalid && chosen
-      ? S.entries.filter(
-          (e) =>
-            e.type === 'receipt' &&
-            !e.voided_at &&
-            e.client_id === chosen.id &&
-            e.business_date >= from &&
-            e.business_date <= to,
-        ).length
-      : 0;
-  const plRows = [
-    ['Client fares', money(p.clientIncome, cur)],
-    ['Taxi revenue', money(p.taxi, cur)],
-    ...Object.entries(p.byCat).map(([k, v]) => [`Expense: ${esc(k)}`, money(v, cur)]),
-    ['Driver commission', money(p.commission, cur)],
-    ['<b>Net profit</b>', `<b>${money(p.net, cur)}</b>`],
-  ];
-  const agRows = people.map((c) => {
-    const a = aging(c, S.entries, to);
-    return [
-      esc(c.name) + (c.is_active ? '' : ' <span class="muted">(inactive)</span>'),
-      ...a.map((v) => money(v, cur)),
-      money(
-        a.reduce((s, v) => s + v, 0),
-        cur,
-      ),
-    ];
-  });
-  return `<div class="card"><h2>Period</h2><div class="toolbar"><button type="button" data-act="alldates">All dates</button><button type="button" data-act="thismonth">This month</button></div><div class="row">
-<div><label>From</label><input type="date" id="pf" data-act="period" value="${from}"></div>
-<div><label>To</label><input type="date" id="pt" data-act="period" value="${to}"></div></div></div>
-<div class="card"><h2>Client statement</h2>
-<label>Client</label><select id="stc" data-act="clientpick">${people.map((c) => `<option value="${c.id}" ${c.id === chosen?.id ? 'selected' : ''}>${esc(c.name)}${c.is_active ? '' : ' (inactive)'}</option>`).join('')}</select>
-${chosen ? '' : '<p class="muted">Add a client to build a statement.</p>'}${stHTML}</div>
-<div class="card"><h2>Receipts</h2>
-<p class="muted">${chosen ? `${receiptCount} receipt${receiptCount === 1 ? '' : 's'} for ${esc(chosen.name)} from ${from} to ${to}.` : 'Add a client to issue receipts.'} Each file is either clean A4 paper or an Excel sheet, carries the AST-Logs logo, and is digitally signed.</p>
-${chosen ? exportBar('receipts') : ''}</div>
-<div class="card"><h2>Profit and loss</h2>${tbl([{ h: 'Item' }, { h: 'Amount', n: 1 }], plRows)}</div>
-<div class="card"><h2>Receivables aging (as of ${to})</h2>${people.length ? tbl([{ h: 'Client' }, ...BUCKETS.map((h) => ({ h, n: 1 })), { h: 'Total', n: 1 }], agRows) : '<p class="muted">No clients.</p>'}</div>`;
-}
-function settingsView() {
-  return `<div class="card"><h2>Business</h2>
-<form data-form="business"><label>Business name</label><input name="biz" value="${esc(S.meta.business)}" required><button class="p">Save name</button></form>
-<p class="muted">Currency ${esc(S.meta.currency)} stays as it was at setup. Amounts are not converted.</p>
-<form data-form="pass-change"><h2>Change passphrase</h2>
-<label>Current passphrase</label><input name="current" type="password" required autocomplete="current-password">
-<label>New passphrase (at least 12 characters)</label><input name="pass" type="password" minlength="12" required autocomplete="new-password">
-<p data-meter class="muted" aria-live="polite"></p>
-<label>Confirm new passphrase</label><input name="pass2" type="password" minlength="12" required autocomplete="new-password">
-<button class="p">Change passphrase</button></form>
-<label>Auto-lock after inactivity</label><select data-act="lockmin" style="max-width:220px">${[5, 10, 15, 30].map((m) => `<option value="${m}" ${m === (S.lockMinutes || 10) ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></div>
-<div class="card"><h2>Encrypted backup</h2><p class="muted">Downloads an .astlogs file encrypted with your passphrase. Keep a copy somewhere other than this device.</p>
-<form data-form="backup"><label>Passphrase</label><input name="pass" type="password" required><button class="p">Download backup</button></form></div>
-<div class="card"><h2>Restore backup</h2><p class="muted">Replaces all current data. The current data is kept as a local pre-restore copy first.</p>
-<form data-form="restore"><input type="file" name="file" accept=".astlogs" required style="margin-top:8px">
-<label>Passphrase used when the backup was made</label><input name="pass" type="password" required>
-<label><input type="checkbox" required style="width:auto"> I understand current data will be replaced</label><button class="p">Restore</button></form>
-${hasPreRestore ? '<p><button type="button" data-act="revert-restore">Put back the books from before the last restore</button></p>' : ''}</div>
-<div class="card"><h2>Recovery code</h2><form data-form="rotate"><label>Passphrase</label><input name="pass" type="password" required><button class="p">Generate new recovery code</button></form>
-${newCodeText ? `<p class="big" style="word-break:break-all">${esc(newCodeText)}</p><p class="muted">The previous code no longer works. Store this one now.</p>` : ''}</div>
-<div class="card"><h2>Data check</h2><p class="muted">Runs on unlock and before every save. A failed check is not written into the encrypted books. A rejected edit is discarded, so the open books stay on the last good copy. Voiding still saves, so a bad row can be removed.</p>${auditList()}<button type="button" data-act="audit">Run data check</button></div>
-<div class="card"><h2>Digital signature</h2><p class="muted">Statement and receipt files are signed with this vault's key. Verification checks the file against this device. The AST-Logs logo stays on the file.</p>
-<p>Fingerprint <b>${esc(S.signing?.fingerprint || 'Created on the first save')}</b></p>
-<form data-form="verify"><input type="file" name="file" accept=".html,.xlsx,text/html,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required style="margin-top:8px"><button class="p">Verify file</button></form>
-${verifyText ? `<p class="${verifyOk ? 'ok' : 'err'}">${esc(verifyText)}</p>` : ''}</div>
-<div class="card"><h2>Audit chain</h2><p class="muted">Each save adds a signed block linked to the block before it. An edited history no longer verifies. The chain stays in this vault and is not sent to a public network. The AST-Logs logo stays on the statement files.</p>
-<p>Blocks <b>${(S.audit || []).length}</b> · tip <b>${esc((S.audit || []).length ? S.audit[S.audit.length - 1].hash.slice(0, 16) : '—')}</b></p>
-${
-  (S.audit || []).length
-    ? `<ul>${S.audit
-        .slice(-8)
-        .reverse()
-        .map(
-          (r) =>
-            `<li><b>${esc(r.action)}</b> · ${esc(r.note)}<br><span class="muted">${esc(
-              String(r.at || '')
-                .slice(0, 19)
-                .replace('T', ' '),
-            )} · ${esc(String(r.hash || '').slice(0, 12))}</span></li>`,
-        )
-        .join('')}</ul>`
-    : '<p class="muted">The chain starts with the next save.</p>'
-}
-<button type="button" data-act="audit-export">Download audit log</button>
-<button type="button" data-act="audit-tip">Copy chain tip</button></div>
-<div class="card"><button class="d" data-act="lock">Lock now</button></div>`;
-}
 
 // ===== Rendering =====
 function render() {
@@ -1266,474 +810,256 @@ function render() {
   }
 }
 
-// ===== Actions =====
-const acts = {
-  nav: (b) => {
-    view = b.dataset.view;
-    flash = null;
-    newCodeText = null;
-    render();
+// ===== View wiring =====
+const ui = {
+  get record() {
+    return record;
   },
-  new: (b) => {
-    draftType = b.dataset.type;
-    view = 'entry';
-    flash = null;
-    render();
+  set record(value) {
+    record = value;
   },
-  type: (b) => {
-    draftType = b.dataset.type;
-    render();
+  get dek() {
+    return dek;
   },
-  toggle: async (b) => {
-    const c = S.clients.find((x) => x.id === b.dataset.id);
-    c.is_active = !c.is_active;
-    await save();
-    ok(c.is_active ? 'Client reactivated' : 'Client deactivated');
+  set dek(value) {
+    dek = value;
   },
-  void: async (b) => {
-    if (
-      !confirm('Void this entry? It stays in the ledger for audit but is removed from all totals.')
-    )
-      return;
-    const at = new Date().toISOString();
-    const target = S.entries.find((e) => e.id === b.dataset.id);
-    if (!target || target.voided_at) return;
-    if (target.type === 'fare' && target.taxi_trip && Number(target.distance_km) > 0) {
-      const v = (S.vehicles || []).find((x) => x.id === target.vehicle_id);
-      if (v)
-        v.odometer = Math.max(
-          0,
-          Math.round(((Number(v.odometer) || 0) - Number(target.distance_km)) * 1000) / 1000,
-        );
-    }
-    S.entries = voidIn(S.entries, b.dataset.id, at);
-    await save({ repair: true });
-    ok('Entry voided');
+  get S() {
+    return S;
   },
-  thismonth: () => {
-    const t = localDate();
-    repFrom = `${t.slice(0, 8)}01`;
-    repTo = t;
-    flash = null;
-    render();
+  set S(value) {
+    S = value;
   },
-  alldates: () => {
-    repFrom = null;
-    repTo = null;
-    flash = null;
-    render();
+  get pending() {
+    return pending;
   },
-  audit: async () => {
-    await refreshAudit();
-    if (audit.ok) ok('Data check passed.');
-    else fail(audit.errors[0].message);
+  set pending(value) {
+    pending = value;
   },
-  paper: async (b) => {
-    const file = await brandedFile(b.dataset.doc, 'a4');
-    showPaper(file.data, file.name);
-    ok(
-      b.dataset.doc === 'receipts'
-        ? 'A4 receipts are open. Use Print.'
-        : 'A4 statement is open. Use Print.',
-    );
+  get view() {
+    return view;
   },
-  sheet: async (b) => {
-    const file = await brandedFile(b.dataset.doc, 'xlsx');
-    saveBytes(file.name, file.type, file.data);
-    ok(b.dataset.doc === 'receipts' ? 'Excel receipts saved.' : 'Excel statement saved.');
+  set view(value) {
+    view = value;
   },
-  share: async (b) => {
-    const fmt = b.dataset.fmt === 'xlsx' ? 'xlsx' : 'a4';
-    const file = await brandedFile(b.dataset.doc, fmt);
-    const blob =
-      file.data instanceof Uint8Array
-        ? new Blob([file.data], { type: file.type })
-        : new Blob([file.data], { type: file.type });
-    const shared = new File([blob], file.name, { type: file.type });
-    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [shared] }))) {
-      try {
-        await navigator.share({
-          files: [shared],
-          title: file.name,
-          text: `${S.meta.business} · AST-Logs`,
-        });
-        ok(fmt === 'xlsx' ? 'Excel file shared.' : 'A4 paper shared.');
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-    saveBytes(file.name, file.type, file.data);
-    ok('This browser cannot share files directly. The file was downloaded instead.');
+  get flash() {
+    return flash;
   },
-  'client-edit': (b) => {
-    clientEdit = b.dataset.id;
-    view = 'clients';
-    render();
+  set flash(value) {
+    flash = value;
   },
-  'client-edit-cancel': () => {
-    clientEdit = null;
-    render();
+  get newCodeText() {
+    return newCodeText;
   },
-  'edit-vehicle': (b) => {
-    taxiEdit = { kind: 'vehicle', id: b.dataset.id };
-    view = 'taxi';
-    render();
+  set newCodeText(value) {
+    newCodeText = value;
   },
-  'edit-driver': (b) => {
-    taxiEdit = { kind: 'driver', id: b.dataset.id };
-    view = 'taxi';
-    render();
+  get draftType() {
+    return draftType;
   },
-  'edit-cancel': () => {
-    taxiEdit = null;
-    render();
+  set draftType(value) {
+    draftType = value;
   },
-  'veh-toggle': async (b) => {
-    const v = S.vehicles.find((x) => x.id === b.dataset.id);
-    if (v) {
-      v.active = !v.active;
-      await save();
-      ok(v.active ? 'Vehicle activated' : 'Vehicle deactivated');
-    }
+  get ledgerFilter() {
+    return ledgerFilter;
   },
-  'veh-delete': async (b) => {
-    const v = S.vehicles.find((x) => x.id === b.dataset.id);
-    if (!v) return;
-    if (S.entries.some((e) => e.vehicle_id === v.id))
-      throw new Error('Vehicle has linked taxi records; deactivate instead.');
-    if (confirm('Remove this vehicle?')) {
-      S.vehicles = S.vehicles.filter((x) => x.id !== v.id);
-      await save();
-      ok('Vehicle removed');
-    }
+  set ledgerFilter(value) {
+    ledgerFilter = value;
   },
-  'driver-toggle': async (b) => {
-    const d = S.drivers.find((x) => x.id === b.dataset.id);
-    if (d) {
-      d.active = !d.active;
-      await save();
-      ok(d.active ? 'Driver activated' : 'Driver deactivated');
-    }
+  get repFrom() {
+    return repFrom;
   },
-  'driver-delete': async (b) => {
-    const d = S.drivers.find((x) => x.id === b.dataset.id);
-    if (!d) return;
-    if (S.entries.some((e) => e.driver_id === d.id))
-      throw new Error('Driver has linked taxi records; deactivate instead.');
-    if (confirm('Remove this driver?')) {
-      S.drivers = S.drivers.filter((x) => x.id !== d.id);
-      S.vehicles.forEach((v) => {
-        if (v.driver_id === d.id) v.driver_id = '';
-      });
-      await save();
-      ok('Driver removed');
-    }
+  set repFrom(value) {
+    repFrom = value;
   },
-  'taxi-csv': () => {
-    const rows = [
-      [
-        'Date',
-        'Vehicle',
-        'Driver',
-        'Gross',
-        'Driver share',
-        'Fleet share',
-        'Trip count',
-        'Distance km',
-        'Notes',
-      ],
-      ...S.entries
-        .filter((e) => e.type === 'fare' && e.taxi_trip && !e.voided_at)
-        .map((e) => [
-          e.business_date,
-          S.vehicles.find((v) => v.id === e.vehicle_id)?.plate || '',
-          S.drivers.find((d) => d.id === e.driver_id)?.name || '',
-          Number((e.amount_minor / 100).toFixed(2)),
-          Number((e.driver_share_minor / 100).toFixed(2)),
-          Number(((e.amount_minor - (e.driver_share_minor || 0)) / 100).toFixed(2)),
-          e.trip_count || 1,
-          e.distance_km || '',
-          e.description || '',
-        ]),
-    ];
-    const csv = rows.map((row) => row.map((value) => csvField(value)).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
-    Object.assign(document.createElement('a'), {
-      href: url,
-      download: `ast-logs-taxi-${localDate()}.csv`,
-    }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  get repTo() {
+    return repTo;
   },
-  'audit-export': () => {
-    saveBytes(
-      `ast-logs-audit-${localDate()}.json`,
-      'application/json',
-      JSON.stringify(auditExport(S), null, 2),
-    );
-    ok('Audit log downloaded.');
+  set repTo(value) {
+    repTo = value;
   },
-  'audit-tip': async () => {
-    const tip = (S.audit || []).length ? S.audit[S.audit.length - 1].hash : '';
-    if (!tip) throw new Error('The audit chain has not started.');
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(tip);
-      ok('Chain tip copied.');
-    } else ok(tip);
+  get repClient() {
+    return repClient;
   },
-  'entry-edit': (b) => {
-    entryEdit = b.dataset.id;
-    view = 'ledger';
-    render();
+  set repClient(value) {
+    repClient = value;
   },
-  'entry-edit-cancel': () => {
-    entryEdit = null;
-    render();
+  get taxiEdit() {
+    return taxiEdit;
   },
-  'revert-restore': async () => {
-    const sealed = await kvGet('pre-restore');
-    if (!sealed) throw new Error('No pre-restore copy on this device.');
-    const obj = await openJSON(sealed);
-    if (!obj || !Array.isArray(obj.clients) || !Array.isArray(obj.entries))
-      throw new Error('The pre-restore copy is not valid.');
-    saveNote = { action: 'restore', note: 'Pre-restore copy put back' };
-    S = obj;
-    S.vehicles ||= [];
-    S.drivers ||= [];
-    S.clients ||= [];
-    S.entries ||= [];
-    if (!Array.isArray(S.audit)) S.audit = [];
-    await save();
-    await kvDel('pre-restore');
-    hasPreRestore = false;
-    ok('The books from before the last restore are back.');
+  set taxiEdit(value) {
+    taxiEdit = value;
   },
-  'erase-vault': async () => {
-    if (
-      !confirm(
-        'Erase the vault on this device? The encrypted books on this device will be removed.',
-      )
-    )
-      return;
-    wipeSecrets();
-    await kvDel('vault');
-    await kvDel('data');
-    await kvDel('pre-restore');
-    record = null;
-    dek = null;
-    S = null;
-    brokenVault = false;
-    hasPreRestore = false;
-    pending = null;
-    ok('This device is clear. Create a new vault.');
+  get clientEdit() {
+    return clientEdit;
   },
-  lock: () => lock(),
+  set clientEdit(value) {
+    clientEdit = value;
+  },
+  get audit() {
+    return audit;
+  },
+  set audit(value) {
+    audit = value;
+  },
+  get saveNote() {
+    return saveNote;
+  },
+  set saveNote(value) {
+    saveNote = value;
+  },
+  get verifyText() {
+    return verifyText;
+  },
+  set verifyText(value) {
+    verifyText = value;
+  },
+  get verifyOk() {
+    return verifyOk;
+  },
+  set verifyOk(value) {
+    verifyOk = value;
+  },
+  get entryEdit() {
+    return entryEdit;
+  },
+  set entryEdit(value) {
+    entryEdit = value;
+  },
+  get ledgerQuery() {
+    return ledgerQuery;
+  },
+  set ledgerQuery(value) {
+    ledgerQuery = value;
+  },
+  get brokenVault() {
+    return brokenVault;
+  },
+  set brokenVault(value) {
+    brokenVault = value;
+  },
+  get hasPreRestore() {
+    return hasPreRestore;
+  },
+  set hasPreRestore(value) {
+    hasPreRestore = value;
+  },
+  esc,
+  money,
+  localDate,
+  sumOf,
+  tbl,
+  bal,
+  statement,
+  pl,
+  aging,
+  desc,
+  auditBanner,
+  auditList,
+  reportBounds,
+  brandLockup,
+  CATS,
+  BUCKETS,
+  cashbookFrom,
+  cashbookMarkup,
+  save,
+  ok,
+  fail,
+  render,
+  lock,
+  openApp,
+  wipeSecrets,
+  bump,
+  showPaper,
+  saveBytes,
+  brandedFile,
+  refreshAudit,
+  csvField,
+  createVault,
+  kvSet,
+  kvDel,
+  kvGet,
+  openJSON,
+  sealJSON,
+  unlockWithPassphrase,
+  unlockWithRecovery,
+  encryptBackup,
+  decryptBackup,
+  enc,
+  dec,
+  changePassphrase,
+  rotateRecoveryCode,
+  toMinor,
+  validateBooks,
+  validateTaxiAssignment,
+  taxiCommissionMinor,
+  createTaxiRevenueEntry,
+  reviseEntry,
+  readSignedBytes,
+  verifyBlock,
+  auditExport,
+  voidEntry,
 };
-
-// ===== Form handlers =====
-async function onSetup(d) {
-  if (d.get('pass') !== d.get('pass2')) throw new Error('Passphrases do not match');
-  const v = await createVault(d.get('pass'), { businessName: d.get('biz') });
-  pending = {
-    ...v,
-    code: v.recoveryCode,
-    S: {
-      clients: [],
-      entries: [],
-      vehicles: [],
-      drivers: [],
-      seq: 0,
-      lockMinutes: 10,
-      meta: { business: d.get('biz').trim(), currency: String(d.get('cur')).toUpperCase() },
-    },
-  };
-  render();
-}
-async function onAck() {
-  await kvSet('vault', pending.record);
-  record = pending.record;
-  dek = pending.dek;
-  S = pending.S;
-  pending = null;
-  try {
-    await save();
-  } catch (err) {
-    try {
-      await kvDel('vault');
-    } catch {
-      /* leave the device able to start again */
-    }
-    wipeSecrets();
-    record = null;
-    S = null;
-    throw err;
-  }
-  view = 'dashboard';
-  bump();
-  ok('Vault created. Your data is encrypted on this device.');
-}
-async function onEntry(f, d) {
-  const type = f.dataset.type,
-    amount = toMinor(d.get('amount'));
-  if (amount <= 0) throw new Error('Amount must be more than zero');
-  const now = new Date().toISOString();
-  const e = {
-    id: crypto.randomUUID(),
-    type,
-    business_date: d.get('date'),
-    amount_minor: amount,
-    description: (d.get('desc') || '').trim(),
-    created_at: now,
-    voided_at: null,
-  };
-  if (type === 'expense') e.category = d.get('category');
-  else {
-    e.client_id = d.get('client');
-    if (!S.clients.some((c) => c.id === e.client_id && c.is_active))
-      throw new Error('Choose an active client');
-  }
-  if (type === 'receipt') e.payment_method = d.get('method');
-  let note = '';
-  const bps = type === 'fare' && d.get('share') ? Math.round(Number(d.get('share')) * 100) : 0;
-  if (type === 'fare' && d.get('share') && !(bps >= 0 && bps <= 10000))
-    throw new Error('Driver share must be 0 to 100');
-  S.entries.push(e);
-  const cm = Math.round((amount * bps) / 10000);
-  if (cm > 0) {
-    S.entries.push({
-      id: crypto.randomUUID(),
-      type: 'commission',
-      fare_id: e.id,
-      business_date: e.business_date,
-      amount_minor: cm,
-      category: 'driver_commission',
-      description: 'Driver share',
-      created_at: now,
-      voided_at: null,
-    });
-    note = ` (driver share ${money(cm, S.meta.currency)})`;
-  }
-  await save();
-  ok(`Saved ${type}: ${money(amount, S.meta.currency)}${note}`);
-}
-async function onClient(d) {
-  const name = String(d.get('name')).trim();
-  if (!name) throw new Error('Name is required');
-  if (S.clients.some((c) => c.name.toLowerCase() === name.toLowerCase()))
-    throw new Error('This client already exists.');
-  S.clients.push({
-    id: crypto.randomUUID(),
-    name,
-    phone: String(d.get('phone') || '').trim(),
-    default_fare_minor: toMinor(d.get('fare') || '0'),
-    opening_balance_minor: toMinor(d.get('open') || '0'),
-    is_active: true,
-    created_at: new Date().toISOString(),
-  });
-  await save();
-  ok(`Client added: ${name}`);
-}
-async function onBackup(d) {
-  await unlockWithPassphrase(record, d.get('pass'));
-  const bytes = await encryptBackup(d.get('pass'), enc.encode(JSON.stringify(S)));
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-  Object.assign(document.createElement('a'), {
-    href: url,
-    download: `ast-logs-${localDate()}.astlogs`,
-  }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-  ok('Encrypted backup downloaded.');
-}
-async function onRestore(d) {
-  const file = d.get('file');
-  if (!file || !file.size) throw new Error('Choose a .astlogs file');
-  let obj;
-  try {
-    obj = JSON.parse(
-      dec.decode(await decryptBackup(d.get('pass'), new Uint8Array(await file.arrayBuffer()))),
-    );
-  } catch (err) {
-    if (err && /backup|passphrase|AST-Logs|unsupported|KDF|corrupted/i.test(err.message || ''))
-      throw err;
-    throw new Error('Backup content is not valid');
-  }
-  if (!obj || !Array.isArray(obj.clients) || !Array.isArray(obj.entries) || !obj.meta)
-    throw new Error('Backup content is not valid');
-  const restored = {
-    ...obj,
-    vehicles: obj.vehicles || [],
-    drivers: obj.drivers || [],
-    lockMinutes: obj.lockMinutes || 10,
-    seq: obj.seq || 0,
-  };
-  const report = validateBooks(restored, { today: localDate() });
-  if (!report.ok) throw new Error(report.errors[0].message);
-  await kvSet('pre-restore', await sealJSON(S));
-  hasPreRestore = true;
-  saveNote = { action: 'restore', note: 'Backup restored' };
-  S = {
-    ...obj,
-    vehicles: obj.vehicles || [],
-    drivers: obj.drivers || [],
-    lockMinutes: obj.lockMinutes || 10,
-    seq: obj.seq || 0,
-    audit: obj.audit || [],
-  };
-  await save();
-  ok('Backup restored. Previous data is kept as a local pre-restore copy.');
-}
-async function onRotate(d) {
-  const r = await rotateRecoveryCode(record, dek, d.get('pass'));
-  record = r.record;
-  await kvSet('vault', record);
-  newCodeText = r.recoveryCode;
-  ok('New recovery code generated. Store it now; the old one no longer works.');
-}
-async function onPassChange(d) {
-  if (d.get('pass') !== d.get('pass2')) throw new Error('Passphrases do not match');
-  const next = await changePassphrase(record, dek, d.get('current'), d.get('pass'), {
-    businessName: S.meta.business,
-  });
-  record = next.record;
-  await kvSet('vault', record);
-  ok('Passphrase changed. The previous passphrase no longer opens this vault.');
-}
-
-function describePayload(p) {
-  if (!p) return '';
-  if (p.kind === 'statement') {
-    const bal = (p.summary || []).find((row) => row[0] === 'Balance');
-    return `${p.client || 'Statement'} ${p.number || ''} · balance ${bal ? bal[1] : '—'} ${p.currency || ''}`.trim();
-  }
-  if (p.kind === 'receipts') {
-    const n = (p.slips || []).length;
-    const total = (p.slips || []).reduce((s, x) => s + Number(x.amount || 0), 0);
-    return `${n} receipt${n === 1 ? '' : 's'} · ${total.toFixed(2)} ${p.currency || ''}`.trim();
-  }
-  return 'Signed file';
-}
-async function onVerify(d) {
-  const file = d.get('file');
-  if (!file || !file.size) throw new Error('Choose a statement or receipt file');
-  const block = readSignedBytes(new Uint8Array(await file.arrayBuffer()));
-  const result = await verifyBlock(block, S.signing?.fingerprint || '');
-  verifyOk = result.ok;
-  const detail = describePayload(result.payload);
-  verifyText = detail ? `${result.message} ${detail}` : result.message;
-  if (!result.ok) throw new Error(verifyText);
-  ok(verifyText);
-}
+bindSetup(ui);
+bindRecovery(ui);
+bindLock(ui);
+bindDashboard(ui);
+bindClients(ui);
+bindLedger(ui);
+bindReports(ui);
+bindTaxi(ui);
+bindSettings(ui);
+bindBackups(ui);
+const actions = Object.assign(
+  {},
+  setupHandlers.actions,
+  recoveryHandlers.actions,
+  lockHandlers.actions,
+  dashboardHandlers.actions,
+  clientHandlers.actions,
+  ledgerHandlers.actions,
+  reportHandlers.actions,
+  taxiHandlers.actions,
+  settingsHandlers.actions,
+  backupHandlers.actions,
+);
+const forms = Object.assign(
+  {},
+  setupHandlers.forms,
+  recoveryHandlers.forms,
+  lockHandlers.forms,
+  dashboardHandlers.forms,
+  clientHandlers.forms,
+  ledgerHandlers.forms,
+  reportHandlers.forms,
+  taxiHandlers.forms,
+  settingsHandlers.forms,
+  backupHandlers.forms,
+);
+const changes = Object.assign(
+  {},
+  setupHandlers.changes,
+  recoveryHandlers.changes,
+  lockHandlers.changes,
+  dashboardHandlers.changes,
+  clientHandlers.changes,
+  ledgerHandlers.changes,
+  reportHandlers.changes,
+  taxiHandlers.changes,
+  settingsHandlers.changes,
+  backupHandlers.changes,
+);
 
 // ===== Event wiring =====
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]');
-  if (!b || !acts[b.dataset.act]) return;
+  if (!b || !actions[b.dataset.act]) return;
   if (busy) return;
   bump();
   busy = true;
   armUndo();
   try {
-    await acts[b.dataset.act](b);
+    await actions[b.dataset.act](b);
   } catch (err) {
     await restoreUndo();
     fail(err.message || 'Something went wrong.');
@@ -1756,25 +1082,8 @@ document.addEventListener('change', async (e) => {
   busy = true;
   armUndo();
   try {
-    if (a === 'filter') {
-      ledgerFilter = t.value;
-      render();
-    }
-    if (a === 'period') {
-      repFrom = $('#pf').value;
-      repTo = $('#pt').value;
-      if (repFrom && repTo && repFrom > repTo) throw new Error('"From" must be on or before "To"');
-      render();
-    }
-    if (a === 'clientpick') {
-      repClient = t.value;
-      render();
-    }
-    if (a === 'lockmin') {
-      S.lockMinutes = Number(t.value);
-      await save();
-      ok('Auto-lock updated');
-    }
+    const change = changes[a];
+    if (change) await change(t);
   } catch (err) {
     await restoreUndo();
     fail(err.message || 'Something went wrong.');
@@ -1793,205 +1102,7 @@ document.addEventListener('submit', async (e) => {
   busy = true;
   armUndo();
   try {
-    if (kind === 'setup') await onSetup(d);
-    else if (kind === 'ack') await onAck();
-    else if (kind === 'unlock') {
-      dek = await unlockWithPassphrase(record, d.get('pass'));
-      await openApp();
-    } else if (kind === 'recover') {
-      dek = await unlockWithRecovery(record, d.get('code'));
-      await openApp();
-    } else if (kind === 'entry') await onEntry(f, d);
-    else if (kind === 'client') await onClient(d);
-    else if (kind === 'client-edit') {
-      const c = S.clients.find((x) => x.id === f.dataset.id);
-      if (!c) throw new Error('Client record unavailable.');
-      const name = String(d.get('name')).trim();
-      if (S.clients.some((x) => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase()))
-        throw new Error('Another client has that name.');
-      c.name = name;
-      c.phone = String(d.get('phone') || '').trim();
-      c.default_fare_minor = toMinor(d.get('fare') || '0');
-      clientEdit = null;
-      await save();
-      ok('Client profile updated');
-    } else if (kind === 'vehicle') {
-      const plate = String(d.get('plate')).trim().toUpperCase();
-      if (S.vehicles.some((v) => v.plate.toUpperCase() === plate))
-        throw new Error('Registration already exists.');
-      const did = d.get('driver') || '';
-      if (did && S.vehicles.some((v) => v.active && v.driver_id === did))
-        throw new Error('Driver already assigned to an active vehicle.');
-      S.vehicles.push({
-        id: crypto.randomUUID(),
-        plate,
-        model: String(d.get('model')).trim(),
-        year: Number(d.get('year')) || null,
-        driver_id: did,
-        odometer: Number(d.get('odo')) || 0,
-        service_due_km: Number(d.get('serviceDue')) || null,
-        insurance_expiry: d.get('insurance') || '',
-        registration_expiry: d.get('registration') || '',
-        active: true,
-        created_at: new Date().toISOString(),
-      });
-      await save();
-      ok('Vehicle added');
-    } else if (kind === 'taxi-edit-vehicle') {
-      const v = S.vehicles.find((x) => x.id === f.dataset.id);
-      if (!v) throw new Error('Vehicle record unavailable.');
-      const plate = String(d.get('plate')).trim().toUpperCase();
-      if (S.vehicles.some((x) => x.id !== v.id && x.plate.toUpperCase() === plate))
-        throw new Error('Another vehicle already uses this registration.');
-      const driverId = d.get('driver') || '';
-      if (driverId) validateTaxiAssignment(S.vehicles, v.id, driverId);
-      const odo = Number(d.get('odo'));
-      if (!Number.isFinite(odo) || odo < (v.odometer || 0))
-        throw new Error('Odometer cannot be reduced.');
-      v.plate = plate;
-      v.model = String(d.get('model')).trim();
-      v.year = Number(d.get('year')) || null;
-      v.driver_id = driverId;
-      v.odometer = odo;
-      v.service_due_km = Number(d.get('serviceDue')) || null;
-      v.insurance_expiry = d.get('insurance') || '';
-      v.registration_expiry = d.get('registration') || '';
-      taxiEdit = null;
-      await save();
-      ok('Vehicle updated');
-    } else if (kind === 'taxi-edit-driver') {
-      const driver = S.drivers.find((x) => x.id === f.dataset.id);
-      if (!driver) throw new Error('Driver record unavailable.');
-      const name = String(d.get('name')).trim();
-      if (S.drivers.some((x) => x.id !== driver.id && x.name.toLowerCase() === name.toLowerCase()))
-        throw new Error('Another driver already has this name.');
-      driver.name = name;
-      driver.phone = String(d.get('phone') || '').trim();
-      driver.ref = String(d.get('ref') || '').trim();
-      taxiEdit = null;
-      await save();
-      ok('Driver profile updated');
-    } else if (kind === 'assign') {
-      const vehicle = S.vehicles.find((v) => v.id === f.dataset.vehicle);
-      if (!vehicle) throw new Error('Vehicle not found.');
-      const driverId = d.get('driver') || '';
-      if (driverId) validateTaxiAssignment(S.vehicles, vehicle.id, driverId);
-      vehicle.driver_id = driverId;
-      await save();
-      ok('Driver assignment updated');
-    } else if (kind === 'driver') {
-      const name = String(d.get('name')).trim();
-      if (S.drivers.some((x) => x.name.toLowerCase() === name.toLowerCase()))
-        throw new Error('Driver already exists.');
-      S.drivers.push({
-        id: crypto.randomUUID(),
-        name,
-        phone: String(d.get('phone') || '').trim(),
-        ref: String(d.get('ref') || '').trim(),
-        active: true,
-        created_at: new Date().toISOString(),
-      });
-      await save();
-      ok('Driver added');
-    } else if (kind === 'taxi-expense') {
-      const amt = toMinor(d.get('amount'));
-      if (amt <= 0) throw new Error('Expense amount must be greater than zero.');
-      const vehicleId = d.get('vehicle') || '';
-      const vehicle = S.vehicles.find((v) => v.id === vehicleId && v.active);
-      if (!vehicle) throw new Error('Choose an active vehicle.');
-      S.entries.push({
-        id: crypto.randomUUID(),
-        type: 'expense',
-        taxi_expense: true,
-        vehicle_id: vehicle.id,
-        business_date: d.get('date'),
-        amount_minor: amt,
-        category: d.get('category'),
-        description: String(d.get('desc') || '').trim(),
-        created_at: new Date().toISOString(),
-        voided_at: null,
-      });
-      await save();
-      ok('Vehicle expense recorded');
-    } else if (kind === 'taxi') {
-      const amt = toMinor(d.get('amount')),
-        share = Number(d.get('share')),
-        trips = Number(d.get('trips'));
-      if (amt <= 0) throw new Error('Revenue must be greater than zero.');
-      if (!Number.isFinite(share) || share < 0 || share > 100)
-        throw new Error('Driver share must be 0–100%.');
-      if (!Number.isInteger(trips) || trips < 1)
-        throw new Error('Trip count must be a whole number of at least 1.');
-      const vehicle = S.vehicles.find((v) => v.id === d.get('vehicle') && v.active),
-        driver = S.drivers.find((x) => x.id === d.get('driver') && x.active);
-      if (!vehicle || !driver) throw new Error('Select an active vehicle and driver.');
-      if (vehicle.driver_id && vehicle.driver_id !== driver.id)
-        throw new Error('Vehicle assigned to a different driver.');
-      if (S.vehicles.some((v) => v.active && v.id !== vehicle.id && v.driver_id === driver.id))
-        throw new Error('Driver assigned to another active vehicle.');
-      const now = new Date().toISOString(),
-        com = taxiCommissionMinor(amt, share),
-        e = createTaxiRevenueEntry({
-          id: crypto.randomUUID(),
-          vehicleId: vehicle.id,
-          driverId: driver.id,
-          date: d.get('date'),
-          grossMinor: amt,
-          sharePercent: share,
-          tripCount: trips,
-          distanceKm: Number(d.get('distance')) || 0,
-          description: d.get('desc') || '',
-          createdAt: now,
-        });
-      S.entries.push(e);
-      if (com)
-        S.entries.push({
-          id: crypto.randomUUID(),
-          type: 'commission',
-          taxi_trip: true,
-          fare_id: e.id,
-          vehicle_id: vehicle.id,
-          driver_id: driver.id,
-          business_date: e.business_date,
-          amount_minor: com,
-          category: 'driver_commission',
-          description: 'Taxi driver share',
-          created_at: now,
-          voided_at: null,
-        });
-      if (!vehicle.driver_id) vehicle.driver_id = driver.id;
-      if (e.distance_km > 0) vehicle.odometer = (Number(vehicle.odometer) || 0) + e.distance_km;
-      await save();
-      ok(
-        `Taxi revenue saved: ${money(amt, S.meta.currency)} · Driver share ${money(com, S.meta.currency)}`,
-      );
-    } else if (kind === 'business') {
-      const name = String(d.get('biz') || '').trim();
-      if (!name) throw new Error('Business name is required');
-      S.meta.business = name;
-      await save();
-      ok('Business name saved');
-    } else if (kind === 'pass-change') await onPassChange(d);
-    else if (kind === 'entry-edit') {
-      const patch = {
-        date: d.get('date'),
-        amount_minor: toMinor(d.get('amount')),
-        description: d.get('desc') || '',
-      };
-      if (d.get('method')) patch.payment_method = d.get('method');
-      if (d.get('category')) patch.category = d.get('category');
-      if (d.get('share') != null && String(d.get('share')) !== '')
-        patch.sharePercent = Number(d.get('share'));
-      if (d.get('trips')) patch.tripCount = Number(d.get('trips'));
-      const next = reviseEntry(S, f.dataset.id, patch);
-      S.entries = next.entries;
-      entryEdit = null;
-      await save();
-      ok('Entry corrected');
-    } else if (kind === 'verify') await onVerify(d);
-    else if (kind === 'backup') await onBackup(d);
-    else if (kind === 'restore') await onRestore(d);
-    else if (kind === 'rotate') await onRotate(d);
+    if (forms[kind]) await forms[kind](f, d);
     if (
       kind === 'entry' ||
       kind === 'client' ||

@@ -1,6 +1,6 @@
 // AST-Logs logo is integrated here: this check guards the figures printed with the logo.
 // Automatic checks for the encrypted books. No I/O. Amounts stay in minor units.
-import { balanceOn, statement } from './ledger.mjs';
+import { statement } from './ledger.mjs';
 
 const TYPES = new Set(['fare', 'receipt', 'expense', 'commission']);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -19,7 +19,17 @@ function push(list, level, code, message) {
   list.push({ level, code, message });
 }
 
-// Returns { ok, errors, warnings }. ok is false only when errors is non-empty.
+// One pass over the raw rows. This does not call statement() or balanceOn().
+// The comparison below is an internal consistency check, not an independent audit.
+export function clientBalanceFromRows(client, entries) {
+  let balance = client.opening_balance_minor;
+  for (const entry of entries) {
+    if (!entry || entry.client_id !== client.id || entry.voided_at) continue;
+    if (entry.type === 'fare') balance += entry.amount_minor;
+    else if (entry.type === 'receipt') balance -= entry.amount_minor;
+  }
+  return balance;
+}
 export function validateBooks(data, { today } = {}) {
   const errors = [];
   const warnings = [];
@@ -159,12 +169,9 @@ export function validateBooks(data, { today } = {}) {
   for (const c of clients) {
     if (!c?.id || !Number.isSafeInteger(c.opening_balance_minor) || c.opening_balance_minor < 0)
       continue;
-    const owed = balanceOn(c, entries, '9999-12-31');
+    const owed = clientBalanceFromRows(c, entries);
     const report = statement(c, entries, { from: '0001-01-01', to: '9999-12-31', number: 'check' });
-    if (
-      report.closing_minor !== owed ||
-      report.closing_minor !== report.opening_minor + report.fares_minor - report.paid_minor
-    ) {
+    if (report.closing_minor !== owed) {
       add(
         'error',
         'reconcile',

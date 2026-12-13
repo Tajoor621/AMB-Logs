@@ -1,9 +1,10 @@
 // AST-Logs logo is integrated here: these checks cover the cache rules for the offline shell.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import vm from 'node:vm';
+import { buildManifest } from '../scripts/build-manifest.mjs';
 
 const root = new URL('..', import.meta.url);
 const policy = readFileSync(new URL('../src/sw-policy.js', import.meta.url), 'utf8');
@@ -51,18 +52,19 @@ function walk(file, seen = new Set()) {
   return seen;
 }
 
-test('the precache list covers the app modules and every listed file exists', () => {
-  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  const listed = [...sw.matchAll(/'\.\/[^']+'/g)].map((match) => match[0].slice(3, -1));
+test('the generated precache list covers the app modules and matches the committed manifest', () => {
+  const fresh = buildManifest();
+  const committed = JSON.parse(readFileSync(new URL('../sw-assets.json', import.meta.url), 'utf8'));
+  assert.deepEqual(committed, fresh);
   const needed = new Set();
-  for (const start of ['index.html', 'sw.js']) {
+  for (const start of ['app.js', 'index.html', 'sw.js']) {
     for (const file of walk(join(root.pathname, start))) {
       if (file.endsWith('sw.js')) continue;
       needed.add(relative(root.pathname, file));
     }
   }
-  for (const file of needed)
-    assert.ok(listed.includes(file), `missing from the service worker cache: ${file}`);
-  for (const file of listed)
-    assert.ok(existsSync(join(root.pathname, file)), `listed cache file is missing: ${file}`);
+  for (const file of needed) {
+    assert.ok(fresh.assets.includes(`./${file}`), `missing from the service worker cache: ${file}`);
+  }
+  assert.match(fresh.cache, /^ast-logs-\d+\.\d+\.\d+-[a-f0-9]{12}$/);
 });

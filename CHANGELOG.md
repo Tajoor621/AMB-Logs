@@ -18,3 +18,13 @@ All notable changes to AST-Logs are recorded here.
 - PBKDF2 below 600,000 iterations is rejected on read. Records that omit `v` or `kdf.name` still open when the iteration count is high enough.
 - CSV and Excel text cells that could be formulas are prefixed. Numbers stay numeric.
 - The page no longer contains an inline script or style. A Content-Security-Policy meta tag is set. `frame-ancestors` cannot be set from that tag.
+
+### Phase 2 — one module per view
+
+- Tests before: 65 passing.
+- Tests after: 66 passing.
+- The shell is `app.js`. Each screen lives in `src/ui/` and exports its render function and its handler table.
+- Taxi math lives in `src/domain/taxi.mjs`. The vault still has one implementation.
+- The service worker cache list is generated from the import graph. The cache name is the package version plus a hash of those files.
+- The save-time reconciliation adds the raw rows itself and compares that total with the statement. It does not call the statement function to produce both sides.
+- Receivables aging uses the shared ledger buckets. The old 999-day stand-in for an opening balance is gone.
