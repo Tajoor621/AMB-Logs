@@ -19,6 +19,7 @@ import {
 import { validateBooks } from './src/domain/validate.mjs';
 import { appendAudit, verifyAudit, describeChange, auditExport } from './src/domain/audit.mjs';
 import { toMinor } from './src/domain/money.mjs';
+import { localDate } from './src/domain/dates.mjs';
 import { reviseEntry } from './src/domain/revise.mjs';
 import { csvField } from './src/export/cells.mjs';
 import { passphraseStrength } from './src/security/passphrase.mjs';
@@ -79,8 +80,6 @@ const esc = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const money = (m, cur) => `${(m / 100).toFixed(2)} ${esc(cur)}`;
-const localDate = (d = new Date()) =>
-  new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const sumOf = (l) => l.reduce((t, e) => t + e.amount_minor, 0);
 const stamp = (e) => String(e?.created_at || e?.id || '');
 const asc = (a, b) =>

@@ -10,6 +10,7 @@ import {
   voidEntry,
   receivablesAging,
 } from '../src/domain/ledger.mjs';
+import { clientBalanceFromRows } from '../src/domain/validate.mjs';
 
 const client = { id: 'c1', name: 'Acme Hotel', opening_balance_minor: 1000 };
 const entries = [
@@ -81,6 +82,8 @@ test('aging applies receipts oldest-first and buckets by age', () => {
   assert.equal(a.buckets['90+'], 700);
   assert.equal(a.buckets['31-60'], 500 + 800);
   assert.equal(a.total_minor, 2000);
+  assert.equal(a.total_minor, balanceOn(client, entries, '2026-03-01'));
+  assert.equal(a.total_minor, clientBalanceFromRows(client, entries));
 });
 
 test('aging buckets fares by days outstanding', () => {

@@ -28,3 +28,11 @@ All notable changes to AST-Logs are recorded here.
 - The service worker cache list is generated from the import graph. The cache name is the package version plus a hash of those files.
 - The save-time reconciliation adds the raw rows itself and compares that total with the statement. It does not call the statement function to produce both sides.
 - Receivables aging uses the shared ledger buckets. The old 999-day stand-in for an opening balance is gone.
+
+### Phase 3 — amounts, commission, and the business date
+
+- Tests before: 66 passing.
+- Tests after: 67 passing.
+- A grouped European amount such as 1.234,50 is read as 1234.50. A bare 1.234 is still rejected.
+- The business date uses the local offset. A late UTC evening is the next day in Dubai and the same day in UTC.
+- Aging totals are checked against the client balance and against a separate pass over the rows.
