@@ -180,6 +180,8 @@ test('cash book statement is the A4 paper layout and paints cash out pink', () =
   assert.match(html, /Home - Office - Home/);
   assert.match(html, /f4b6c8/i);
   assert.match(html, /AST-Logs logo/);
+  assert.match(html, /120\.00/);
+  assert.match(html, /-120\.00/);
   assert.match(html, /size:\s*A4/);
   assert.equal(html.includes('<nav'), false);
   assert.equal(html.includes('data-act'), false);

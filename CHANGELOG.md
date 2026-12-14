@@ -36,3 +36,11 @@ All notable changes to AST-Logs are recorded here.
 - A grouped European amount such as 1.234,50 is read as 1234.50. A bare 1.234 is still rejected.
 - The business date uses the local offset. A late UTC evening is the next day in Dubai and the same day in UTC.
 - Aging totals are checked against the client balance and against a separate pass over the rows.
+
+### Accuracy — one statement, and a failed change rolls back
+
+- Tests before: 67 passing.
+- Tests after: 68 passing.
+- The on-screen statement uses the ledger module. Same-day lines stay in entry order.
+- Cash-book amounts always show two decimal places.
+- A save no longer replaces the undo copy. If a later step in the same action fails, the books return to the last successful save, including what was already written on this device.

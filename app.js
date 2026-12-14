@@ -17,7 +17,13 @@ import {
   voidEntry,
 } from './src/domain/ledger.mjs';
 import { validateBooks } from './src/domain/validate.mjs';
-import { appendAudit, verifyAudit, describeChange, auditExport } from './src/domain/audit.mjs';
+import {
+  appendAudit,
+  verifyAudit,
+  describeChange,
+  auditExport,
+  booksDigest,
+} from './src/domain/audit.mjs';
 import { toMinor } from './src/domain/money.mjs';
 import { localDate } from './src/domain/dates.mjs';
 import { reviseEntry } from './src/domain/revise.mjs';
@@ -112,18 +118,17 @@ function bal(c, E, ok) {
   return b;
 }
 function statement(c, E, from, to, number) {
-  const opening = bal(c, E, (e) => e.business_date < from);
-  const lines = E.filter(
-    (e) =>
-      !e.voided_at &&
-      e.client_id === c.id &&
-      (e.type === 'fare' || e.type === 'receipt') &&
-      e.business_date >= from &&
-      e.business_date <= to,
-  ).sort(asc);
-  const fares = sumOf(lines.filter((e) => e.type === 'fare'));
-  const paid = sumOf(lines.filter((e) => e.type === 'receipt'));
-  return { number, from, to, opening, fares, paid, closing: opening + fares - paid, lines };
+  const report = checkedStatement(c, E, { from, to, number });
+  return {
+    number: report.number,
+    from,
+    to,
+    opening: report.opening_minor,
+    fares: report.fares_minor,
+    paid: report.paid_minor,
+    closing: report.closing_minor,
+    lines: report.lines,
+  };
 }
 function pl(E, from, to) {
   const r = E.filter((e) => !e.voided_at && e.business_date >= from && e.business_date <= to);
@@ -243,7 +248,7 @@ async function openJSON(sealed) {
   );
 }
 const save = async ({ repair = false } = {}) => {
-  const before = booksSnap ? JSON.parse(JSON.stringify(booksSnap)) : null;
+  const before = savedSnap ? JSON.parse(JSON.stringify(savedSnap)) : null;
   try {
     await refreshAudit({ allowTipDrift: true });
     const chainErrors = (audit.errors || []).filter((error) =>
@@ -273,7 +278,7 @@ const save = async ({ repair = false } = {}) => {
     if (chainAfter.length) throw new Error(chainAfter[0].message);
     if (!repair && otherAfter.length) throw new Error(otherAfter[0].message);
     await kvSet('data', await sealJSON(S));
-    booksSnap = JSON.parse(JSON.stringify(S));
+    savedSnap = JSON.parse(JSON.stringify(S));
   } catch (err) {
     saveNote = null;
     await restoreUndo();
@@ -303,6 +308,7 @@ let logoBytes = null,
   logoHref = '';
 let audit = { ok: true, errors: [], warnings: [] };
 let booksSnap = null,
+  savedSnap = null,
   saveNote = null,
   fileSeal = null,
   verifyText = '',
@@ -317,8 +323,18 @@ function armUndo() {
 }
 async function restoreUndo() {
   if (!booksSnap) return;
-  S = booksSnap;
+  const reverted = booksSnap;
   booksSnap = null;
+  const dirty = savedSnap && booksDigest(savedSnap) !== booksDigest(reverted);
+  S = reverted;
+  if (dirty && dek) {
+    try {
+      await kvSet('data', await sealJSON(S));
+    } catch {
+      /* the next successful save writes the restored books */
+    }
+  }
+  if (dirty) savedSnap = JSON.parse(JSON.stringify(S));
   try {
     await refreshAudit();
   } catch {
@@ -728,6 +744,7 @@ function lock() {
   document.getElementById('paper-view')?.remove();
   wipeSecrets();
   S = null;
+  savedSnap = null;
   booksSnap = null;
   fileSeal = null;
   pending = null;
@@ -752,6 +769,7 @@ async function openApp() {
   S.clients ||= [];
   S.entries ||= [];
   if (!Array.isArray(S.audit)) S.audit = [];
+  savedSnap = JSON.parse(JSON.stringify(S));
   hasPreRestore = !!(await kvGet('pre-restore'));
   if (!TABS.some(([v]) => v === view) && view !== 'entry') view = 'dashboard';
   await refreshAudit();
@@ -828,6 +846,7 @@ const ui = {
   },
   set S(value) {
     S = value;
+    if (value == null) savedSnap = null;
   },
   get pending() {
     return pending;

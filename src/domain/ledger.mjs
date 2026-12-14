@@ -37,7 +37,11 @@ export function statement(client, entries, { from, to, number }) {
         e.business_date >= from &&
         e.business_date <= to,
     )
-    .sort((a, b) => a.business_date.localeCompare(b.business_date) || a.id.localeCompare(b.id));
+    .sort(
+      (a, b) =>
+        String(a.business_date || '').localeCompare(String(b.business_date || '')) ||
+        String(a.created_at || a.id || '').localeCompare(String(b.created_at || b.id || '')),
+    );
   const fares = sum(lines.filter((e) => e.type === 'fare'));
   const paid = sum(lines.filter((e) => e.type === 'receipt'));
   return {

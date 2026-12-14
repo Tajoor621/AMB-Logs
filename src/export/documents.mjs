@@ -267,8 +267,7 @@ function plain(n) {
   if (n == null || n === '') return '';
   const v = Number(n);
   if (!Number.isFinite(v)) return '';
-  const body = Number.isInteger(Math.abs(v)) ? String(Math.abs(v)) : Math.abs(v).toFixed(2);
-  return v < 0 ? `-${body}` : body;
+  return v.toFixed(2);
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

@@ -41,6 +41,36 @@ test('voiding a fare also voids its commission', () => {
   assert.ok(after.find((e) => e.id === 'k1').voided_at);
 });
 
+test('same-day lines stay in the order they were entered', () => {
+  const sameDay = [
+    {
+      id: 'b',
+      type: 'fare',
+      client_id: 'c1',
+      business_date: '2026-01-05',
+      amount_minor: 100,
+      created_at: '2026-01-05T10:00:00.000Z',
+    },
+    {
+      id: 'a',
+      type: 'fare',
+      client_id: 'c1',
+      business_date: '2026-01-05',
+      amount_minor: 200,
+      created_at: '2026-01-05T09:00:00.000Z',
+    },
+  ];
+  const s = statement(client, sameDay, {
+    from: '2026-01-01',
+    to: '2026-01-31',
+    number: 'order',
+  });
+  assert.deepEqual(
+    s.lines.map((line) => line.id),
+    ['a', 'b'],
+  );
+});
+
 test('statement contains only fares and receipts, and reconciles', () => {
   const s = statement(client, entries, {
     from: '2026-01-01',
