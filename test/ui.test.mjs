@@ -93,6 +93,13 @@ test('each view module renders and exports a handler table', async () => {
         /AST-Logs|form|card|Fleet|backup/i,
         `${file} ${name} rendered nothing useful`,
       );
+      const outside = html.replace(/<label\b[^>]*>[\s\S]*?<\/label>/g, '');
+      assert.equal(
+        /<(input|select)\b/.test(outside),
+        false,
+        `${file} ${name} has an unlabeled control`,
+      );
+      assert.equal(html.includes('style='), false, `${file} ${name} still has an inline style`);
     }
   }
 });

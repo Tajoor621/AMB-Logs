@@ -19,13 +19,13 @@ export function clientsView() {
   ]);
   const editing = clientEdit ? S.clients.find((c) => c.id === clientEdit) : null;
   return `<div class="card"><h2>Add client</h2><form data-form="client"><div class="row">
-<div><label>Name</label><input name="name" required></div>
-<div><label>Phone</label><input name="phone"></div>
-<div><label>Default fare</label><input name="fare" inputmode="decimal" placeholder="0.00"></div>
-<div><label>Opening balance owed</label><input name="open" inputmode="decimal" placeholder="0.00"></div></div>
+<div><label>Name<input name="name" required></label></div>
+<div><label>Phone<input name="phone"></label></div>
+<div><label>Default fare<input name="fare" inputmode="decimal" placeholder="0.00"></label></div>
+<div><label>Opening balance owed<input name="open" inputmode="decimal" placeholder="0.00"></label></div></div>
 <button class="p">Add client</button></form></div>
 <div class="card"><h2>Clients</h2>${S.clients.length ? tbl([{ h: 'Name' }, { h: 'Balance', n: 1 }, { h: 'Default fare', n: 1 }, { h: '' }], rows) : '<p class="muted">No clients yet.</p>'}</div>
-${editing ? `<div class="card"><h2>Edit client</h2><form data-form="client-edit" data-id="${editing.id}"><div class="row"><div><label>Client name</label><input name="name" value="${esc(editing.name)}" required></div><div><label>Phone</label><input name="phone" value="${esc(editing.phone || '')}"></div><div><label>Default fare (${esc(cur)})</label><input name="fare" inputmode="decimal" value="${(editing.default_fare_minor / 100).toFixed(2)}"></div></div><p class="muted">Opening balance and previous transactions are not changed.</p><button class="p">Save client</button><button type="button" data-act="client-edit-cancel">Cancel</button></form></div>` : ''}`;
+${editing ? `<div class="card"><h2>Edit client</h2><form data-form="client-edit" data-id="${editing.id}"><div class="row"><div><label>Client name<input name="name" value="${esc(editing.name)}" required></label></div><div><label>Phone<input name="phone" value="${esc(editing.phone || '')}"></label></div><div><label>Default fare (${esc(cur)})<input name="fare" inputmode="decimal" value="${(editing.default_fare_minor / 100).toFixed(2)}"></label></div></div><p class="muted">Opening balance and previous transactions are not changed.</p><button class="p">Save client</button><button type="button" data-act="client-edit-cancel">Cancel</button></form></div>` : ''}`;
 }
 
 export const handlers = {

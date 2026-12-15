@@ -1,7 +1,8 @@
 :root {
   --bg: #f3f5f8;
   --fg: #18202b;
-  --mut: #64748b;
+  --mut: #526072;
+  --label: #243140;
   --card: #fff;
   --bd: #dbe2ea;
   --acc: #2457d6;
@@ -13,7 +14,8 @@
   :root {
     --bg: #0f1115;
     --fg: #e8eaed;
-    --mut: #9aa1ab;
+    --mut: #c5ced8;
+    --label: #e8eaed;
     --card: #171a21;
     --bd: #2a2f3a;
     --acc: #60a5fa;
@@ -100,8 +102,14 @@ h3 {
 label {
   display: block;
   font-size: 13px;
-  color: var(--mut);
+  color: var(--label);
   margin: 10px 0 4px;
+}
+input,
+select,
+button,
+summary {
+  min-height: 44px;
 }
 input,
 select {
@@ -152,7 +160,8 @@ nav button {
   border: 0;
   color: var(--mut);
   margin: 0;
-  padding: 6px 8px;
+  padding: 10px 12px;
+  min-height: 44px;
 }
 nav button.on {
   color: var(--acc);
@@ -352,4 +361,60 @@ button.d {
   display: block;
   height: 100%;
   background: var(--acc);
+}
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--fg);
+}
+label.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 1.25rem;
+}
+label.narrow {
+  max-width: 220px;
+}
+.break {
+  word-break: break-all;
+  letter-spacing: 0.06em;
+}
+.spaced {
+  margin-top: 14px;
+}
+#paper-view {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+#paper-view .bar {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  background: #173b86;
+}
+#paper-view .bar button {
+  background: #fff;
+  color: #173b86;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 700;
+  min-height: 44px;
+}
+#paper-view .bar button.ghost {
+  background: transparent;
+  color: #fff;
+  border: 1px solid #fff;
+}
+#paper-frame {
+  flex: 1;
+  border: 0;
+  width: 100%;
+  background: #fff;
 }

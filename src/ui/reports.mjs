@@ -78,10 +78,10 @@ export function reportsView() {
     ];
   });
   return `<div class="card"><h2>Period</h2><div class="toolbar"><button type="button" data-act="alldates">All dates</button><button type="button" data-act="thismonth">This month</button></div><div class="row">
-<div><label>From</label><input type="date" id="pf" data-act="period" value="${from}"></div>
-<div><label>To</label><input type="date" id="pt" data-act="period" value="${to}"></div></div></div>
+<div><label>From<input type="date" id="pf" data-act="period" value="${from}"></label></div>
+<div><label>To<input type="date" id="pt" data-act="period" value="${to}"></label></div></div></div>
 <div class="card"><h2>Client statement</h2>
-<label>Client</label><select id="stc" data-act="clientpick">${people.map((c) => `<option value="${c.id}" ${c.id === chosen?.id ? 'selected' : ''}>${esc(c.name)}${c.is_active ? '' : ' (inactive)'}</option>`).join('')}</select>
+<label>Client<select id="stc" data-act="clientpick">${people.map((c) => `<option value="${c.id}" ${c.id === chosen?.id ? 'selected' : ''}>${esc(c.name)}${c.is_active ? '' : ' (inactive)'}</option>`).join('')}</select></label>
 ${chosen ? '' : '<p class="muted">Add a client to build a statement.</p>'}${stHTML}</div>
 <div class="card"><h2>Receipts</h2>
 <p class="muted">${chosen ? `${receiptCount} receipt${receiptCount === 1 ? '' : 's'} for ${esc(chosen.name)} from ${from} to ${to}.` : 'Add a client to issue receipts.'} Each file is either clean A4 paper or an Excel sheet, carries the AST-Logs logo, and is digitally signed.</p>

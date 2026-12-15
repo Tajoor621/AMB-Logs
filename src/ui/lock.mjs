@@ -14,9 +14,9 @@ export function brokenView() {
 export function lockView() {
   const { brandLockup } = ui;
   return `<div class="wrap card">${brandLockup}<h2>Unlock</h2>
-<form data-form="unlock"><label>Passphrase</label><input name="pass" type="password" autocomplete="current-password" required><button class="p">Unlock</button></form>
-<details style="margin-top:14px"><summary class="muted">Forgot passphrase? Use recovery code</summary>
-<form data-form="recover"><label>Recovery code</label><input name="code" required><button>Unlock with recovery code</button></form></details></div>`;
+<form data-form="unlock"><label>Passphrase<input name="pass" type="password" autocomplete="current-password" required></label><button class="p">Unlock</button></form>
+<details class="spaced"><summary>Forgot passphrase? Use recovery code</summary>
+<form data-form="recover"><label>Recovery code<input name="code" required></label><button>Unlock with recovery code</button></form></details></div>`;
 }
 
 export const handlers = {

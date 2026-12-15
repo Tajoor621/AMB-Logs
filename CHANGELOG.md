@@ -52,3 +52,10 @@ All notable changes to AST-Logs are recorded here.
 - Random amounts, driver shares, and client books are checked with fast-check. Aging reports what is still owed, so a credit stays a credit and is not forced into a bucket.
 - Line coverage of `src/domain`, `src/security`, and `src/export` is 96.44%, above the 90% gate.
 - The static shell is served and checked for the logo, the content policy, and the external module.
+
+### Phase 5 — labels, contrast, and target size
+
+- Tests before: 75 passing.
+- Tests after: 75 passing.
+- Every input and select sits inside its label. Inline styles moved into `app.css`.
+- Controls and navigation targets are at least 44px. Label text uses a darker colour than the old muted grey.

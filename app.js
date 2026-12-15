@@ -607,13 +607,11 @@ function showPaper(html, name) {
   document.getElementById('paper-view')?.remove();
   const wrap = document.createElement('div');
   wrap.id = 'paper-view';
-  wrap.style.cssText =
-    'position:fixed;inset:0;z-index:80;background:#fff;display:flex;flex-direction:column';
-  wrap.innerHTML = `<div style="display:flex;gap:8px;padding:10px;background:#173b86">
-  <button type="button" id="paper-print" style="background:#fff;color:#173b86;border:0;border-radius:8px;padding:8px 12px;font-weight:700">Print</button>
-  <button type="button" id="paper-save" style="background:#fff;color:#173b86;border:0;border-radius:8px;padding:8px 12px;font-weight:700">Download</button>
-  <button type="button" id="paper-close" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 12px">Close</button>
-</div><iframe id="paper-frame" title="AST-Logs paper" style="flex:1;border:0;width:100%;background:#fff"></iframe>`;
+  wrap.innerHTML = `<div class="bar">
+  <button type="button" id="paper-print">Print</button>
+  <button type="button" id="paper-save">Download</button>
+  <button type="button" id="paper-close" class="ghost">Close</button>
+</div><iframe id="paper-frame" title="AST-Logs paper"></iframe>`;
   document.body.appendChild(wrap);
   const frame = wrap.querySelector('#paper-frame');
   frame.src = url;

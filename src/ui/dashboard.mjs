@@ -19,17 +19,17 @@ export function entryView() {
   if (needsClient && !act.length)
     return '<div class="card"><h2>Record</h2><p>Add an active client first.</p></div>';
   const fareOf = (c) => ((c.default_fare_minor || 0) / 100).toFixed(2);
-  const clientSel = `<div><label>Client</label><select name="client" required>${act.map((c) => `<option value="${c.id}" data-fare="${fareOf(c)}">${esc(c.name)}</option>`).join('')}</select></div>`;
-  const catSel = `<div><label>Category</label><select name="category">${CATS.map((c) => `<option>${c}</option>`).join('')}</select></div>`;
+  const clientSel = `<div><label>Client<select name="client" required>${act.map((c) => `<option value="${c.id}" data-fare="${fareOf(c)}">${esc(c.name)}</option>`).join('')}</select></label></div>`;
+  const catSel = `<div><label>Category<select name="category">${CATS.map((c) => `<option>${c}</option>`).join('')}</select></label></div>`;
   const fareValue = t === 'fare' && act[0]?.default_fare_minor ? ` value="${fareOf(act[0])}"` : '';
   return `<div class="card"><h2>Record</h2><div>${tabs}</div>
 <form data-form="entry" data-type="${t}"><div class="row">
 ${needsClient ? clientSel : catSel}
-<div><label>Date</label><input type="date" name="date" value="${localDate()}" required></div>
-<div><label>Amount (${esc(cur)})</label><input name="amount" inputmode="decimal" placeholder="0.00" required${fareValue}></div>
-${t === 'fare' ? '<div><label>Driver share % (optional)</label><input name="share" inputmode="decimal" placeholder="0"></div>' : ''}
-${t === 'receipt' ? '<div><label>Method</label><select name="method"><option>cash</option><option>card</option><option>bank</option></select></div>' : ''}
-</div><label>Note</label><input name="desc"><button class="p">Save ${t}</button></form></div>`;
+<div><label>Date<input type="date" name="date" value="${localDate()}" required></label></div>
+<div><label>Amount (${esc(cur)})<input name="amount" inputmode="decimal" placeholder="0.00" required${fareValue}></label></div>
+${t === 'fare' ? '<div><label>Driver share % (optional)<input name="share" inputmode="decimal" placeholder="0"></label></div>' : ''}
+${t === 'receipt' ? '<div><label>Method<select name="method"><option>cash</option><option>card</option><option>bank</option></select></label></div>' : ''}
+</div><label>Note<input name="desc"></label><button class="p">Save ${t}</button></form></div>`;
 }
 
 export function dashboardView() {

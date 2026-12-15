@@ -7,14 +7,14 @@ export function bind(value) {
 export function backupPanel() {
   const { esc, hasPreRestore, newCodeText } = ui;
   return `<div class="card"><h2>Encrypted backup</h2><p class="muted">Downloads an .astlogs file encrypted with your passphrase. Keep a copy somewhere other than this device.</p>
-<form data-form="backup"><label>Passphrase</label><input name="pass" type="password" required><button class="p">Download backup</button></form></div>
+<form data-form="backup"><label>Passphrase<input name="pass" type="password" required></label><button class="p">Download backup</button></form></div>
 <div class="card"><h2>Restore backup</h2><p class="muted">Replaces all current data. The current data is kept as a local pre-restore copy first.</p>
-<form data-form="restore"><input type="file" name="file" accept=".astlogs" required style="margin-top:8px">
-<label>Passphrase used when the backup was made</label><input name="pass" type="password" required>
-<label><input type="checkbox" required style="width:auto"> I understand current data will be replaced</label><button class="p">Restore</button></form>
+<form data-form="restore"><label class="file">Backup file<input class="file" type="file" name="file" accept=".astlogs" required></label>
+<label>Passphrase used when the backup was made<input name="pass" type="password" required></label>
+<label class="check"><input type="checkbox" required> I understand current data will be replaced</label><button class="p">Restore</button></form>
 ${hasPreRestore ? '<p><button type="button" data-act="revert-restore">Put back the books from before the last restore</button></p>' : ''}</div>
-<div class="card"><h2>Recovery code</h2><form data-form="rotate"><label>Passphrase</label><input name="pass" type="password" required><button class="p">Generate new recovery code</button></form>
-${newCodeText ? `<p class="big" style="word-break:break-all">${esc(newCodeText)}</p><p class="muted">The previous code no longer works. Store this one now.</p>` : ''}</div>`;
+<div class="card"><h2>Recovery code</h2><form data-form="rotate"><label>Passphrase<input name="pass" type="password" required></label><button class="p">Generate new recovery code</button></form>
+${newCodeText ? `<p class="big break">${esc(newCodeText)}</p><p class="muted">The previous code no longer works. Store this one now.</p>` : ''}</div>`;
 }
 
 export const handlers = {

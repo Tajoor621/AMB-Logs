@@ -8,8 +8,8 @@ export function recoveryView() {
   const { brandLockup, esc, pending } = ui;
   return `<div class="wrap card">${brandLockup}<h2>Save your recovery code</h2>
 <p>This code is shown once. Write it down and keep it apart from this device. It is the only way back in if you forget your passphrase.</p>
-<p class="big" style="word-break:break-all;letter-spacing:.06em">${esc(pending.code)}</p>
-<form data-form="ack"><label><input type="checkbox" required style="width:auto"> I have stored this code safely</label><button class="p">Continue</button></form></div>`;
+<p class="big break">${esc(pending.code)}</p>
+<form data-form="ack"><label class="check"><input type="checkbox" required> I have stored this code safely</label><button class="p">Continue</button></form></div>`;
 }
 
 export const handlers = {

@@ -44,16 +44,16 @@ export function ledgerView() {
       : '';
   const editCard = editing
     ? `<div class="card"><h2>Correct entry</h2><form data-form="entry-edit" data-id="${editing.id}"><div class="row">
-  <div><label>Date</label><input type="date" name="date" value="${esc(editing.business_date)}" required></div>
-  <div><label>Amount (${esc(cur)})</label><input name="amount" inputmode="decimal" value="${(editing.amount_minor / 100).toFixed(2)}" required></div>
-  ${editing.type === 'receipt' ? `<div><label>Method</label><select name="method">${['cash', 'card', 'bank'].map((m) => `<option ${m === editing.payment_method ? 'selected' : ''}>${m}</option>`).join('')}</select></div>` : ''}
-  ${editing.type === 'expense' ? `<div><label>Category</label><select name="category">${CATS.map((c) => `<option ${c === (editing.category || 'other') ? 'selected' : ''}>${c}</option>`).join('')}</select></div>` : ''}
-  ${editing.taxi_trip ? `<div><label>Driver share %</label><input name="share" inputmode="decimal" value="${esc(share)}" required></div><div><label>Trip count</label><input name="trips" type="number" min="1" value="${editing.trip_count || 1}" required></div>` : ''}
-  </div><label>Note</label><input name="desc" value="${esc(editing.description || '')}"><button class="p">Save correction</button><button type="button" data-act="entry-edit-cancel">Cancel</button></form></div>`
+  <div><label>Date<input type="date" name="date" value="${esc(editing.business_date)}" required></label></div>
+  <div><label>Amount (${esc(cur)})<input name="amount" inputmode="decimal" value="${(editing.amount_minor / 100).toFixed(2)}" required></label></div>
+  ${editing.type === 'receipt' ? `<div><label>Method<select name="method">${['cash', 'card', 'bank'].map((m) => `<option ${m === editing.payment_method ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div>` : ''}
+  ${editing.type === 'expense' ? `<div><label>Category<select name="category">${CATS.map((c) => `<option ${c === (editing.category || 'other') ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>` : ''}
+  ${editing.taxi_trip ? `<div><label>Driver share %<input name="share" inputmode="decimal" value="${esc(share)}" required></label></div><div><label>Trip count<input name="trips" type="number" min="1" value="${editing.trip_count || 1}" required></label></div>` : ''}
+  </div><label>Note<input name="desc" value="${esc(editing.description || '')}"></label><button class="p">Save correction</button><button type="button" data-act="entry-edit-cancel">Cancel</button></form></div>`
     : '';
   return `${editCard}<div class="card"><h2>Ledger</h2>
-<div class="row"><div><label>Show</label><select data-act="filter">${['all', 'fare', 'receipt', 'expense', 'commission'].map((x) => `<option value="${x}" ${x === ledgerFilter ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-<div><label>Search</label><input id="ledgerq" value="${esc(ledgerQuery)}" placeholder="Client, note, date, amount"></div></div>
+<div class="row"><div><label>Show<select data-act="filter">${['all', 'fare', 'receipt', 'expense', 'commission'].map((x) => `<option value="${x}" ${x === ledgerFilter ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+<div><label>Search<input id="ledgerq" value="${esc(ledgerQuery)}" placeholder="Client, note, date, amount"></label></div></div>
 <p class="muted">${rows.length} shown. Correct a wrong date, amount, or note. Voiding keeps the row but removes it from totals. Driver-share rows follow their fare.</p>
 <div class="table-scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Client / category</th><th>Note</th><th class="n">Amount</th><th></th></tr></thead><tbody>${body || '<tr><td class="muted" colspan="6">No entries.</td></tr>'}</tbody></table></div></div>`;
 }
