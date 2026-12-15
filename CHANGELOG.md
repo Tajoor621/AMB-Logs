@@ -59,3 +59,10 @@ All notable changes to AST-Logs are recorded here.
 - Tests after: 75 passing.
 - Every input and select sits inside its label. Inline styles moved into `app.css`.
 - Controls and navigation targets are at least 44px. Label text uses a darker colour than the old muted grey.
+
+### Phase 6 — threat model, formats, and recovery
+
+- Tests before: 75 passing.
+- Tests after: 75 passing.
+- Added [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md), [docs/FORMATS.md](docs/FORMATS.md), and [docs/RECOVERY.md](docs/RECOVERY.md).
+- No licence file. That decision is still the owner's.
