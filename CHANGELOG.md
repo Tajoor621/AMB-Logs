@@ -44,3 +44,11 @@ All notable changes to AST-Logs are recorded here.
 - The on-screen statement uses the ledger module. Same-day lines stay in entry order.
 - Cash-book amounts always show two decimal places.
 - A save no longer replaces the undo copy. If a later step in the same action fails, the books return to the last successful save, including what was already written on this device.
+
+### Phase 4 — property checks and coverage
+
+- Tests before: 68 passing.
+- Tests after: 75 passing.
+- Random amounts, driver shares, and client books are checked with fast-check. Aging reports what is still owed, so a credit stays a credit and is not forced into a bucket.
+- Line coverage of `src/domain`, `src/security`, and `src/export` is 96.44%, above the 90% gate.
+- The static shell is served and checked for the logo, the content policy, and the external module.

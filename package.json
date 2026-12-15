@@ -8,6 +8,7 @@
   "description": "Offline-first encrypted accounting ledger with taxi fleet module. AST-Logs logo is integrated in the shell and on every A4 paper and Excel file.",
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/domain/**/*.mjs --test-coverage-include=src/security/**/*.mjs --test-coverage-include=src/export/**/*.mjs --test-coverage-lines=90 test/*.test.mjs",
     "manifest": "node scripts/build-manifest.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -17,6 +18,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
+    "fast-check": "^4.5.3",
     "globals": "^16.5.0",
     "prettier": "^3.8.1"
   }
