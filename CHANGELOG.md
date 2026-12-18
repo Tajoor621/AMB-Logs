@@ -73,3 +73,10 @@ All notable changes to AST-Logs are recorded here.
 - Tests after: 76 passing.
 - GitHub Actions pins checkout and setup-node to commits. The job runs lint, format, tests, the 90% line-coverage gate, the syntax check, and a secret scan.
 - The page check is the shell test inside `npm test`. There is no separate browser runner.
+
+### Phase 8 — honest scores
+
+- Tests before: 76 passing.
+- Tests after: 76 passing.
+- [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) records PASS, FAIL, or HUMAN-REQUIRED for each section.
+- README feature bullets now point at the test that covers them. The app is not scored 10/10.
