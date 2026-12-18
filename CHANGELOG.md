@@ -66,3 +66,10 @@ All notable changes to AST-Logs are recorded here.
 - Tests after: 75 passing.
 - Added [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md), [docs/FORMATS.md](docs/FORMATS.md), and [docs/RECOVERY.md](docs/RECOVERY.md).
 - No licence file. That decision is still the owner's.
+
+### Phase 7 — pinned checks
+
+- Tests before: 75 passing.
+- Tests after: 76 passing.
+- GitHub Actions pins checkout and setup-node to commits. The job runs lint, format, tests, the 90% line-coverage gate, the syntax check, and a secret scan.
+- The page check is the shell test inside `npm test`. There is no separate browser runner.
