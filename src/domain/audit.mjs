@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: the signed audit chain guards the figures printed with the logo.
+// AMB Logs logo is integrated here: the signed audit chain guards the figures printed with the logo.
 // Private hash chain. Nothing here is sent to a public network.
 import { sha256Hex } from './sha256.mjs';
 import { signPayload, verifyPayload } from '../security/sign.mjs';
@@ -126,7 +126,7 @@ export async function verifyAudit(data, { allowTipDrift = false } = {}) {
 export function auditExport(data) {
   return {
     v: 1,
-    kind: 'ast-logs-audit',
+    kind: 'amb-logs-audit',
     business: data?.meta?.business || '',
     fingerprint: data?.signing?.fingerprint || '',
     publicJwk: data?.signing?.publicJwk || null,

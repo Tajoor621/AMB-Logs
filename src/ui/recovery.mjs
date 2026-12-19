@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: this view is part of the shell that shows the logo.
+// AMB Logs logo is integrated here: this view is part of the shell that shows the logo.
 let ui;
 export function bind(value) {
   ui = value;
@@ -16,19 +16,14 @@ export const handlers = {
   actions: {},
   forms: {
     ack: async function () {
-      await ui.kvSet('vault', ui.pending.record);
-      ui.record = ui.pending.record;
+      const initialRecord = ui.pending.record;
       ui.dek = ui.pending.dek;
       ui.S = ui.pending.S;
       ui.pending = null;
       try {
-        await ui.save();
+        await ui.save({ initialRecord });
+        ui.record = initialRecord;
       } catch (err) {
-        try {
-          await ui.kvDel('vault');
-        } catch {
-          /* leave the device able to start again */
-        }
         ui.wipeSecrets();
         ui.record = null;
         ui.S = null;

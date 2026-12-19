@@ -75,7 +75,7 @@ import {
   handlers as settingsHandlers,
 } from './src/ui/settings.mjs';
 import { bind as bindBackups, handlers as backupHandlers } from './src/ui/backups.mjs';
-// AST-Logs logo is integrated in this module: header, letterhead, A4 paper, and Excel sheets.
+// AMB Logs logo is integrated in this module: header, letterhead, A4 paper, and Excel sheets.
 // ===== Helpers =====
 const $ = (s) => document.querySelector(s);
 const enc = new TextEncoder(),
@@ -137,7 +137,7 @@ function pl(E, from, to) {
   const taxi = sumOf(fares.filter((e) => e.taxi_trip));
   const exp = r.filter((e) => e.type === 'expense');
   const commission = sumOf(r.filter((e) => e.type === 'commission'));
-  const byCat = {};
+  const byCat = Object.create(null);
   for (const e of exp) {
     const k = e.category || 'other';
     byCat[k] = (byCat[k] || 0) + e.amount_minor;
@@ -182,7 +182,7 @@ function wipeSecrets() {
 const idb = () => {
   if (!idb.promise) {
     idb.promise = new Promise((res, rej) => {
-      const r = indexedDB.open('ast-logs', 1);
+      const r = indexedDB.open('ast-logs', 1); // Keep existing encrypted books.
       r.onupgradeneeded = () => {
         if (!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv');
       };
@@ -247,7 +247,7 @@ async function openJSON(sealed) {
     dec.decode(await subtle.decrypt({ name: 'AES-GCM', iv: sealed.iv }, k, sealed.ct)),
   );
 }
-const save = async ({ repair = false } = {}) => {
+const save = async ({ repair = false, initialRecord = null } = {}) => {
   const before = savedSnap ? JSON.parse(JSON.stringify(savedSnap)) : null;
   try {
     await refreshAudit({ allowTipDrift: true });
@@ -277,7 +277,21 @@ const save = async ({ repair = false } = {}) => {
     );
     if (chainAfter.length) throw new Error(chainAfter[0].message);
     if (!repair && otherAfter.length) throw new Error(otherAfter[0].message);
-    await kvSet('data', await sealJSON(S));
+    const sealed = await sealJSON(S);
+    if (initialRecord) {
+      // The vault and encrypted books must become visible in the same transaction.
+      const db = await idb();
+      await new Promise((resolve, reject) => {
+        const t = db.transaction('kv', 'readwrite');
+        const store = t.objectStore('kv');
+        // add, not put, so a second tab cannot replace a vault during setup.
+        store.add(initialRecord, 'vault');
+        store.add(sealed, 'data');
+        t.oncomplete = resolve;
+        t.onabort = () => reject(t.error || new Error('Vault creation aborted'));
+        t.onerror = () => reject(t.error);
+      });
+    } else await kvSet('data', sealed);
     savedSnap = JSON.parse(JSON.stringify(S));
   } catch (err) {
     saveNote = null;
@@ -287,6 +301,7 @@ const save = async ({ repair = false } = {}) => {
 };
 
 // ===== App state =====
+let storageError = '';
 let record = null,
   dek = null,
   S = null,
@@ -418,7 +433,7 @@ function auditList() {
     return '<p class="ok">Automatic data check passed. Balances, fares, payments, and taxi shares agree.</p>';
   return `<ul>${items.map((i) => `<li class="${i.level === 'error' ? 'err' : ''}">${esc(i.message)}</li>`).join('')}</ul>`;
 }
-const brandLockup = `<img class="lockup" src="./lockup.jpg" alt="AST-Logs logo">`;
+const brandLockup = `<img class="lockup" src="./lockup.jpg" alt="AMB Logs logo">`;
 
 async function ensureLogo() {
   if (logoHref || logoBytes) return;
@@ -437,10 +452,10 @@ async function ensureLogo() {
   }
 }
 const fileSafe = (s) =>
-  String(s || 'ast-logs')
+  String(s || 'amb-logs')
     .replace(/[^\w.-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 80) || 'ast-logs';
+    .slice(0, 80) || 'amb-logs';
 function reportBounds() {
   const t = localDate();
   const dates = (S?.entries || [])
@@ -461,7 +476,7 @@ async function stampedStatement() {
   const preview = liveStatement('');
   S.seq = (S.seq || 0) + 1;
   const { to } = reportBounds();
-  const number = `AST-${to.slice(0, 4)}-${String(S.seq).padStart(6, '0')}`;
+  const number = `AMB-${to.slice(0, 4)}-${String(S.seq).padStart(6, '0')}`;
   await save();
   return { ...preview, number };
 }
@@ -575,7 +590,7 @@ function receiptsBook() {
         name: 'Receipts',
         rows: [
           [
-            { v: 'AST-Logs', header: true },
+            { v: 'AMB Logs', header: true },
             { v: 'Receipts', header: true },
           ],
           ['Business', S.meta.business],
@@ -604,14 +619,14 @@ function receiptsBook() {
 function showPaper(html, name) {
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
-  document.getElementById('paper-view')?.remove();
+  document.getElementById('paper-close')?.click();
   const wrap = document.createElement('div');
   wrap.id = 'paper-view';
   wrap.innerHTML = `<div class="bar">
   <button type="button" id="paper-print">Print</button>
   <button type="button" id="paper-save">Download</button>
   <button type="button" id="paper-close" class="ghost">Close</button>
-</div><iframe id="paper-frame" title="AST-Logs paper"></iframe>`;
+</div><iframe id="paper-frame" title="AMB Logs paper"></iframe>`;
   document.body.appendChild(wrap);
   const frame = wrap.querySelector('#paper-frame');
   frame.src = url;
@@ -690,6 +705,9 @@ async function signCurrent(kind) {
 async function brandedFile(doc, fmt) {
   if (doc !== 'statement' && doc !== 'receipts') throw new Error('Unknown export');
   await ensureLogo();
+  if (!logoBytes || !logoHref)
+    throw new Error('The AMB Logs logo could not load. Reload the app before exporting.');
+  if (!audit.ok) throw new Error('Resolve data check errors before exporting official documents.');
   await ensureSigningKey();
   if (doc === 'statement') lastSt = await stampedStatement();
   fileSeal = await signCurrent(doc);
@@ -736,10 +754,10 @@ function bump() {
 }
 function lock() {
   if (busy) {
-    if (S) idle = setTimeout(lock, (S.lockMinutes || 10) * 6e4);
+    if (S) idle = setTimeout(lock, 250);
     return;
   }
-  document.getElementById('paper-view')?.remove();
+  document.getElementById('paper-close')?.click();
   wipeSecrets();
   S = null;
   savedSnap = null;
@@ -747,7 +765,16 @@ function lock() {
   fileSeal = null;
   pending = null;
   newCodeText = null;
+  lastSt = null;
   verifyText = '';
+  verifyOk = false;
+  repClient = null;
+  repFrom = null;
+  repTo = null;
+  entryEdit = null;
+  clientEdit = null;
+  taxiEdit = null;
+  ledgerQuery = '';
   flash = null;
   view = 'dashboard';
   render();
@@ -761,7 +788,13 @@ async function openApp() {
     return;
   }
   brokenVault = false;
-  S = await openJSON(sealed);
+  try {
+    S = await openJSON(sealed);
+  } catch {
+    wipeSecrets();
+    S = null;
+    throw new Error('Encrypted books could not be opened. Keep your backup; no data was changed.');
+  }
   S.vehicles ||= [];
   S.drivers ||= [];
   S.clients ||= [];
@@ -791,6 +824,12 @@ function render() {
   $('#hdr').hidden = !S || !!pending;
   if (pending) {
     app.innerHTML = fl + recoveryView();
+    return;
+  }
+  if (storageError) {
+    app.innerHTML =
+      fl +
+      '<div class="wrap card"><h2>Storage unavailable</h2><p>Enable browser storage and reload the app. Your existing encrypted books have not been replaced.</p></div>';
     return;
   }
   if (!record) {
@@ -1013,6 +1052,7 @@ const ui = {
   reviseEntry,
   readSignedBytes,
   verifyBlock,
+  verifyAudit,
   auditExport,
   voidEntry,
 };
@@ -1184,7 +1224,8 @@ try {
   record = (await kvGet('vault')) || null;
 } catch (err) {
   record = null;
-  flash = { m: err.message || 'This browser blocked local storage.', ok: false };
+  storageError = err.message || 'This browser blocked local storage.';
+  flash = { m: storageError, ok: false };
 }
 const qView = new URLSearchParams(location.search).get('view');
 if (qView && (TABS.some(([v]) => v === qView) || qView === 'entry')) view = qView;

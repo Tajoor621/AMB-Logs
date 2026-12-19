@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: this check guards the figures printed with the logo.
+// AMB Logs logo is integrated here: this check guards the figures printed with the logo.
 // Automatic checks for the encrypted books. No I/O. Amounts stay in minor units.
 import { statement } from './ledger.mjs';
 
@@ -73,6 +73,16 @@ export function validateBooks(data, { today } = {}) {
     if (!Number.isSafeInteger(c.default_fare_minor) || c.default_fare_minor < 0)
       add('error', 'fare', `${name} has an invalid default fare.`);
   }
+
+  let amountTotal = 0n;
+  for (const c of clients)
+    if (Number.isSafeInteger(c?.opening_balance_minor))
+      amountTotal += BigInt(c.opening_balance_minor);
+  for (const e of entries)
+    if (!e?.voided_at && Number.isSafeInteger(e?.amount_minor))
+      amountTotal += BigInt(e.amount_minor);
+  if (amountTotal > BigInt(Number.MAX_SAFE_INTEGER))
+    add('error', 'total-overflow', 'The combined amount exceeds exact accounting limits.');
 
   const seen = new Set();
   const byId = new Map();
@@ -152,6 +162,19 @@ export function validateBooks(data, { today } = {}) {
       if (!e.voided_at && Number.isSafeInteger(e.amount_minor))
         commissionSum.set(e.fare_id, (commissionSum.get(e.fare_id) || 0) + e.amount_minor);
     }
+  }
+  for (const e of entries) {
+    if (
+      e?.type === 'fare' &&
+      e.taxi_trip &&
+      !e.voided_at &&
+      (commissionSum.get(e.id) || 0) !== e.driver_share_minor
+    )
+      add(
+        'error',
+        'share-total',
+        `Taxi fare ${e.id} does not reconcile with its active commissions.`,
+      );
   }
   for (const [fareId, total] of commissionSum) {
     const fare = byId.get(fareId);

@@ -1,11 +1,11 @@
 {
-  "name": "ast-logs",
+  "name": "amb-logs",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "engines": {
     "node": ">=20"
   },
-  "description": "Offline-first encrypted accounting ledger with taxi fleet module. AST-Logs logo is integrated in the shell and on every A4 paper and Excel file.",
+  "description": "Offline-first encrypted accounting ledger with taxi fleet module. AMB Logs logo is integrated in the shell and on every A4 paper and Excel file.",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/domain/**/*.mjs --test-coverage-include=src/security/**/*.mjs --test-coverage-include=src/export/**/*.mjs --test-coverage-lines=90 test/*.test.mjs",

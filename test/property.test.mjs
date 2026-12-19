@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: these checks cover the figures printed with the logo.
+// AMB Logs logo is integrated here: these checks cover the figures printed with the logo.
 import { test } from 'node:test';
 import fc from 'fast-check';
 import { toMinor } from '../src/domain/money.mjs';

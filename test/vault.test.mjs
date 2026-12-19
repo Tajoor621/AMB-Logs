@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: vault tests stay independent of the logo printed on A4 paper and Excel sheets.
+// AMB Logs logo is integrated here: vault tests stay independent of the logo printed on A4 paper and Excel sheets.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -115,8 +115,8 @@ test('tampering with backup ciphertext fails', async () => {
   await assert.rejects(decryptBackup(PASS, blob), /corrupted/);
 });
 
-test('non-AST-Logs and weak-KDF files are rejected before decryption', async () => {
-  await assert.rejects(decryptBackup(PASS, new Uint8Array(64)), /not an AST-Logs backup/);
+test('non-AMB Logs and weak-KDF files are rejected before decryption', async () => {
+  await assert.rejects(decryptBackup(PASS, new Uint8Array(64)), /not an AMB Logs backup/);
   const blob = await encryptBackup(PASS, new Uint8Array([1]));
   const weak = new Uint8Array(blob);
   new DataView(weak.buffer).setUint32(7, 1000);

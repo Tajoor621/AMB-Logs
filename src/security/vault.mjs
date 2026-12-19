@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: vault backups stay separate from branded A4 paper and Excel sheets.
+// AMB Logs logo is integrated here: vault backups stay separate from branded A4 paper and Excel sheets.
 // Uses only WebCrypto. Argon2id is NOT included yet (needs a WASM library);
 // PBKDF2-SHA256 at >= 600,000 iterations is used instead, as the spec allows.
 
@@ -191,7 +191,7 @@ export async function encryptBackup(
 
 export async function decryptBackup(passphrase, bytes) {
   if (bytes.length < HEADER_LEN + 16) throw new Error('invalid backup');
-  if (!eq(bytes.subarray(0, 4), MAGIC)) throw new Error('not an AST-Logs backup');
+  if (!eq(bytes.subarray(0, 4), MAGIC)) throw new Error('not an AMB Logs backup');
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (dv.getUint16(4) !== FORMAT) throw new Error('unsupported backup version');
   if (dv.getUint8(6) !== KDF_PBKDF2) throw new Error('unsupported backup KDF');

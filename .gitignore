@@ -7,3 +7,4 @@ test-results/
 !test/fixtures/**/*.astlogs
 scripts/.inline-check.mjs
 .inline-check.mjs
+*.amblogs

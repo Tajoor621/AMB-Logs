@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: a correction stays in the ledger printed with the logo.
+// AMB Logs logo is integrated here: a correction stays in the ledger printed with the logo.
 import { taxiCommissionMinor } from './taxi.mjs';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -39,15 +39,33 @@ export function reviseEntry(data, id, patch) {
     entry.amount_minor = amount;
     entry.driver_share_minor = shareMinor;
     entry.trip_count = trips;
+    let linked = false;
     for (const commission of entries) {
       if (
         commission.type === 'commission' &&
         commission.fare_id === entry.id &&
         !commission.voided_at
       ) {
+        linked = true;
         commission.amount_minor = shareMinor;
         commission.business_date = date;
       }
+    }
+    if (!linked && shareMinor > 0) {
+      entries.push({
+        id: crypto.randomUUID(),
+        type: 'commission',
+        taxi_trip: true,
+        fare_id: entry.id,
+        vehicle_id: entry.vehicle_id,
+        driver_id: entry.driver_id,
+        business_date: date,
+        amount_minor: shareMinor,
+        category: 'driver_commission',
+        description: 'Taxi driver share',
+        created_at: new Date().toISOString(),
+        voided_at: null,
+      });
     }
   } else if (entry.type === 'fare') {
     const oldAmount = entry.amount_minor;

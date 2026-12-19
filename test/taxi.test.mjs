@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: these checks cover taxi math used beside the branded exports.
+// AMB Logs logo is integrated here: these checks cover taxi math used beside the branded exports.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -56,4 +56,10 @@ test('taxi revenue entry contains normalized values and commission', () => {
       }),
     /valid business date/,
   );
+});
+
+test('commission math is exact even near the safe integer limit', () => {
+  const gross = Number.MAX_SAFE_INTEGER;
+  assert.equal(taxiCommissionMinor(gross, 100), gross);
+  assert.equal(taxiCommissionMinor(gross, 51.37), Number((BigInt(gross) * 5137n + 5000n) / 10000n));
 });

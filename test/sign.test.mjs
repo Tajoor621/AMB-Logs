@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: these checks cover signatures printed with the logo on A4 paper and Excel sheets.
+// AMB Logs logo is integrated here: these checks cover signatures printed with the logo on A4 paper and Excel sheets.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -88,7 +88,7 @@ test('A4 paper and Excel keep a signature that round-trips', async () => {
     sealJson: json,
     sealFingerprint: key.fingerprint,
   });
-  assert.match(html, /AST-Logs logo/);
+  assert.match(html, /AMB Logs logo/);
   assert.match(html, /Digitally signed/);
   const fromHtml = readSignedBytes(new TextEncoder().encode(html));
   assert.equal((await verifyBlock(fromHtml, key.fingerprint)).ok, true);

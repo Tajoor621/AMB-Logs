@@ -5,7 +5,7 @@
   --label: #243140;
   --card: #fff;
   --bd: #dbe2ea;
-  --acc: #2457d6;
+  --acc: #233b51;
   --bad: #b91c1c;
   --ok: #15803d;
   --shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
@@ -18,7 +18,7 @@
     --label: #e8eaed;
     --card: #171a21;
     --bd: #2a2f3a;
-    --acc: #60a5fa;
+    --acc: #e6c981;
     --bad: #f87171;
     --ok: #4ade80;
   }
@@ -215,12 +215,12 @@ td {
 .hero {
   padding: 22px;
   border-radius: 16px;
-  background: linear-gradient(125deg, #173b86, #285ed9);
+  background: linear-gradient(125deg, #15243b, #2e4b61);
   color: white;
   margin-bottom: 16px;
 }
 .hero .muted {
-  color: #dbeafe;
+  color: #f5e1ac;
 }
 .toolbar {
   display: flex;
@@ -396,11 +396,11 @@ label.narrow {
   display: flex;
   gap: 8px;
   padding: 10px;
-  background: #173b86;
+  background: #15243b;
 }
 #paper-view .bar button {
   background: #fff;
-  color: #173b86;
+  color: #15243b;
   border: 0;
   border-radius: 8px;
   padding: 8px 12px;
@@ -417,4 +417,21 @@ label.narrow {
   border: 0;
   width: 100%;
   background: #fff;
+}
+
+[hidden] {
+  display: none !important;
+}
+.hero .pill {
+  background: #ffffff20;
+  color: #f5e1ac;
+}
+@media (prefers-color-scheme: dark) {
+  button.p {
+    color: #15243b;
+  }
+}
+:focus-visible {
+  outline: 3px solid #be9950;
+  outline-offset: 2px;
 }

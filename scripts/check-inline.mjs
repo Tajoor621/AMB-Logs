@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: this check parses the app shell that shows the logo.
+// AMB Logs logo is integrated here: this check parses the app shell that shows the logo.
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 

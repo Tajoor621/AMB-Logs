@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: these checks guard the figures printed with the logo.
+// AMB Logs logo is integrated here: these checks guard the figures printed with the logo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateBooks } from '../src/domain/validate.mjs';
@@ -157,4 +157,19 @@ test('an impossible calendar date is a warning', () => {
   const report = validateBooks(data, { today: '2026-10-30' });
   assert.equal(report.ok, true);
   assert.ok(report.warnings.some((e) => e.code === 'date-real'));
+});
+
+test('a missing or duplicate active taxi commission is rejected', () => {
+  const data = books();
+  data.entries = data.entries.filter((e) => e.id !== 'k1');
+  assert.ok(validateBooks(data).errors.some((e) => e.code === 'share-total'));
+  const duplicate = books();
+  duplicate.entries.push({ ...duplicate.entries.find((e) => e.id === 'k1'), id: 'duplicate' });
+  assert.ok(validateBooks(duplicate).errors.some((e) => e.code === 'share-total'));
+});
+
+test('combined amounts cannot overflow safe integer precision', () => {
+  const data = books();
+  data.entries[0].amount_minor = Number.MAX_SAFE_INTEGER;
+  assert.ok(validateBooks(data).errors.some((e) => e.code === 'total-overflow'));
 });

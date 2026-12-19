@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: this view is part of the shell that shows the logo.
+// AMB Logs logo is integrated here: this view is part of the shell that shows the logo.
 let ui;
 export function bind(value) {
   ui = value;

@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: amounts parsed here are the figures printed with the logo.
+// AMB Logs logo is integrated here: amounts parsed here are the figures printed with the logo.
 
 export function toMinor(value) {
   if (typeof value === 'number' && (!Number.isFinite(value) || value < 0)) {

@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: the shell that shows the logo is checked as a page, not only as modules.
+// AMB Logs logo is integrated here: the shell that shows the logo is checked as a page, not only as modules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +8,7 @@ test('the app shell is a static page with the logo, the policy, and no inline sc
   const root = new URL('..', import.meta.url);
   const html = await readFile(new URL('index.html', root), 'utf8');
   assert.match(html, /<html lang="en">/);
-  assert.match(html, /alt="AST-Logs logo"/);
+  assert.match(html, /alt="AMB Logs logo"/);
   assert.match(html, /script-src 'self'/);
   assert.match(html, /<script type="module" src="\.\/app\.js"><\/script>/);
   assert.equal(/<script(?![^>]*src=)/.test(html), false);
@@ -30,7 +30,7 @@ test('the app shell is a static page with the logo, the policy, and no inline sc
     const page = await fetch(`http://127.0.0.1:${port}/`);
     assert.equal(page.status, 200);
     const text = await page.text();
-    assert.match(text, /AST-Logs logo/);
+    assert.match(text, /AMB Logs logo/);
     const script = await fetch(`http://127.0.0.1:${port}/app.js`);
     assert.equal(script.status, 200);
     assert.match(await script.text(), /checkedStatement/);

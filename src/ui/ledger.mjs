@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: this view is part of the shell that shows the logo.
+// AMB Logs logo is integrated here: this view is part of the shell that shows the logo.
 let ui;
 export function bind(value) {
   ui = value;
@@ -31,7 +31,7 @@ export function ledgerView() {
     .map((e) => {
       const actions = e.voided_at
         ? '<span class="muted">voided</span>'
-        : `${e.type === 'commission' ? '' : `<button data-act="entry-edit" data-id="${e.id}">Correct</button>`}<button class="d" data-act="void" data-id="${e.id}">Void</button>`;
+        : `${e.type === 'commission' ? '<span class="muted">Follows fare</span>' : `<button data-act="entry-edit" data-id="${e.id}">Correct</button><button class="d" data-act="void" data-id="${e.id}">Void</button>`}`;
       return `<tr class="${e.voided_at ? 'voided' : ''}"><td>${e.business_date}</td><td>${e.type}</td><td>${esc(name(e.client_id) || e.category || '')}</td><td>${esc(e.description || '')}</td><td class="n">${money(e.amount_minor, cur)}</td><td>${actions}</td></tr>`;
     })
     .join('');
@@ -70,6 +70,7 @@ export const handlers = {
       const at = new Date().toISOString();
       const target = ui.S.entries.find((e) => e.id === b.dataset.id);
       if (!target || target.voided_at) return;
+      if (target.type === 'commission') throw new Error('Void or correct the linked fare instead.');
       if (target.type === 'fare' && target.taxi_trip && Number(target.distance_km) > 0) {
         const v = (ui.S.vehicles || []).find((x) => x.id === target.vehicle_id);
         if (v)

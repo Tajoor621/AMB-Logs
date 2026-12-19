@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: this view is part of the shell that shows the logo.
+// AMB Logs logo is integrated here: this view is part of the shell that shows the logo.
 let ui;
 export function bind(value) {
   ui = value;
@@ -281,7 +281,7 @@ export const handlers = {
       const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
       Object.assign(document.createElement('a'), {
         href: url,
-        download: `ast-logs-taxi-${ui.localDate()}.csv`,
+        download: `amb-logs-taxi-${ui.localDate()}.csv`,
       }).click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     },

@@ -1,6 +1,6 @@
 # Security model
 
-AST-Logs keeps the books on the device. The page does not call a backend.
+AMB Logs keeps the books on the device. The page does not call a backend.
 
 `frame-ancestors` cannot be set from a `<meta>` Content-Security-Policy. A host that can send headers, such as GitHub Pages, would have to add that directive. The meta policy still blocks unexpected scripts, objects, and connections.
 

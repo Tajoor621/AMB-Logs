@@ -1,9 +1,20 @@
-<!-- AST-Logs logo is integrated here: scalable navy fleet mark beside logo.png. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#173b86"/>
-  <path d="M78 338h356" stroke="#d4b06a" stroke-width="16" stroke-linecap="round"/>
-  <path d="M118 318c18-62 48-96 86-96h108c52 0 78 34 96 96" fill="none" stroke="#fff" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M168 222h168l28 86H140z" fill="#e8eef8"/>
-  <circle cx="176" cy="336" r="34" fill="#173b86" stroke="#fff" stroke-width="16"/>
-  <circle cx="348" cy="336" r="34" fill="#173b86" stroke="#fff" stroke-width="16"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AMB Logs logo">
+  <defs>
+    <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#233b51"/>
+      <stop offset="1" stop-color="#0a1526"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.85" y2="1">
+      <stop stop-color="#f8e5ac"/>
+      <stop offset=".52" stop-color="#d9b56c"/>
+      <stop offset="1" stop-color="#a48244"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#navy)"/>
+  <rect x="19" y="19" width="474" height="474" rx="98" fill="none" stroke="#bda267" stroke-width="2"/>
+  <path d="M112 202Q147 164 186 163H320Q355 164 400 202M128 208H384" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M120 310L168 221 215 310M140 276H196M226 310V223L266 273 306 223V310M324 223H356Q389 223 389 245Q389 267 355 267H324M355 267Q396 267 396 288Q396 310 356 310H324V223" fill="none" stroke="url(#gold)" stroke-width="11" stroke-linecap="square" stroke-linejoin="round"/>
+  <path d="M129 331H383" stroke="#bda267" stroke-width="2"/>
+  <path d="M181 351H331" stroke="#bda267" stroke-width="3" stroke-linecap="round"/>
+  <path d="M207 371H305" stroke="#bda267" stroke-width="4" stroke-linecap="round"/>
 </svg>

@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: this view is part of the shell that shows the logo.
+// AMB Logs logo is integrated here: this view is part of the shell that shows the logo.
 let ui;
 export function bind(value) {
   ui = value;
@@ -124,7 +124,7 @@ export const handlers = {
       if (type === 'fare' && d.get('share') && !(bps >= 0 && bps <= 10000))
         throw new Error('Driver share must be 0 to 100');
       ui.S.entries.push(e);
-      const cm = Math.round((amount * bps) / 10000);
+      const cm = ui.taxiCommissionMinor(amount, bps / 100);
       if (cm > 0) {
         ui.S.entries.push({
           id: crypto.randomUUID(),

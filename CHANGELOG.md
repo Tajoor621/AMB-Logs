@@ -1,6 +1,15 @@
 # Changelog
 
-All notable changes to AST-Logs are recorded here.
+All notable changes to AMB Logs are recorded here.
+
+## 1.7.0 — AMB Logs (Ali Mubarak Chauffeurs Logs)
+
+- Original navy and champagne-gold AMB monogram, lockup, favicon, install icons, A4 and Excel branding; new-vault defaults are Ali Mubarak Chauffeurs and AED.
+- Release-pinned offline caches scoped to this app; no deletion of unrelated app caches. Dynamically loaded branding is precached.
+- Atomic initial vault setup; keep compatible encrypted data, recovery codes, and legacy backups. New downloads use the .amblogs extension.
+- Exact commission rounding, missing commission creation on correction, reconciliation of fare/driver share, and overflow protection.
+- A4 preview, signature wording, storage error handling and passphrase/recovery update ordering corrected.
+- Automated unit/property tests, coverage, formatting, lint, syntax and secret scan passed. A clean headless Chromium session exercised setup, client and fleet transactions, A4 and Excel, embedded signature verification, backup/restore, rollback, lock/unlock, offline reload, and responsive mobile width.
 
 ## [Unreleased]
 

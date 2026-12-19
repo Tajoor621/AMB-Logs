@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: this policy decides which cached files can stand in for the shell.
+// AMB Logs logo is integrated here: this policy decides which cached files can stand in for the shell.
 // Classic script so the service worker can importScripts it. No exports.
 
 function shouldStore(response) {

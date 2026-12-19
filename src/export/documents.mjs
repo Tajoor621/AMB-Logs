@@ -1,11 +1,11 @@
-// AST-Logs logo is integrated here: A4 paper and Excel sheets embed logo.jpg.
+// AMB Logs logo is integrated here: A4 paper and Excel sheets embed logo.jpg.
 // Pure builders. No DOM, no network. Amounts in sheet rows are numbers.
 
 import { neutralizeCell } from './cells.mjs';
 
 const text = new TextEncoder();
 
-export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AST-Logs logo"><rect width="64" height="64" rx="14" fill="#173b86"/><path d="M10 40h44" stroke="#d4b06a" stroke-width="2" stroke-linecap="round"/><path d="M16 38c2-8 6-12 10-12h14c6 0 9 4 11 12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><circle cx="22" cy="40" r="3.2" fill="#173b86" stroke="#fff" stroke-width="2"/><circle cx="44" cy="40" r="3.2" fill="#173b86" stroke="#fff" stroke-width="2"/></svg>`;
+export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AMB Logs logo">  <defs>    <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1">      <stop stop-color="#233b51"/>      <stop offset="1" stop-color="#0a1526"/>    </linearGradient>    <linearGradient id="gold" x1="0" y1="0" x2="0.85" y2="1">      <stop stop-color="#f8e5ac"/>      <stop offset=".52" stop-color="#d9b56c"/>      <stop offset="1" stop-color="#a48244"/>    </linearGradient>  </defs>  <rect width="512" height="512" fill="url(#navy)"/>  <rect x="19" y="19" width="474" height="474" rx="98" fill="none" stroke="#bda267" stroke-width="2"/>  <path d="M112 202Q147 164 186 163H320Q355 164 400 202M128 208H384" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>  <path d="M120 310L168 221 215 310M140 276H196M226 310V223L266 273 306 223V310M324 223H356Q389 223 389 245Q389 267 355 267H324M355 267Q396 267 396 288Q396 310 356 310H324V223" fill="none" stroke="url(#gold)" stroke-width="11" stroke-linecap="square" stroke-linejoin="round"/>  <path d="M129 331H383" stroke="#bda267" stroke-width="2"/>  <path d="M181 351H331" stroke="#bda267" stroke-width="3" stroke-linecap="round"/>  <path d="M207 371H305" stroke="#bda267" stroke-width="4" stroke-linecap="round"/></svg>`;
 
 const esc = (s) =>
   String(s ?? '').replace(
@@ -163,7 +163,7 @@ function drawingXml() {
 <xdr:from><xdr:col>0</xdr:col><xdr:colOff>80000</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>40000</xdr:rowOff></xdr:from>
 <xdr:ext cx="${emu}" cy="${emu}"/>
 <xdr:pic>
-<xdr:nvPicPr><xdr:cNvPr id="1" name="AST-Logs logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>
+<xdr:nvPicPr><xdr:cNvPr id="1" name="AMB Logs logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>
 <xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>
 <xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${emu}" cy="${emu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>
 </xdr:pic>
@@ -186,7 +186,7 @@ function sheetName(name, used) {
 }
 
 // sheets: [{ name, rows }] where a cell may be a number, string, or { v, header:true }.
-// logoJpeg: Uint8Array of the AST-Logs logo, embedded on every sheet.
+// logoJpeg: Uint8Array of the AMB Logs logo, embedded on every sheet.
 export function excelWorkbook(sheets, logoJpeg) {
   if (!sheets?.length) throw new Error('Excel workbook needs a sheet');
   const withLogo = logoJpeg instanceof Uint8Array && logoJpeg.length > 0;
@@ -259,7 +259,7 @@ function money(n, currency) {
 }
 
 function mark(logoHref) {
-  if (logoHref) return `<img src="${esc(logoHref)}" alt="AST-Logs logo" width="84" height="84">`;
+  if (logoHref) return `<img src="${esc(logoHref)}" alt="AMB Logs logo" width="84" height="84">`;
   return LOGO_SVG;
 }
 
@@ -337,7 +337,7 @@ const CASHBOOK_CSS = `
 .cashbook .docno{margin:2mm 0 0;color:#64748b;font-size:9pt}
 `;
 
-// Cash-book statement: centered name, date, Cash In / Cash Out / Balance. AST-Logs logo sits above the title.
+// Cash-book statement: centered name, date, Cash In / Cash Out / Balance. AMB Logs logo sits above the title.
 export function cashbookMarkup(doc) {
   const title = esc(String(doc.title || 'Statement').toUpperCase());
   const body = (doc.rows || [])
@@ -379,7 +379,7 @@ function cashbookPage(doc) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(doc.docNo || doc.title || 'AST-Logs statement')}</title>
+<title>${esc(doc.docNo || doc.title || 'AMB Logs statement')}</title>
 <style>
 @page{size:A4;margin:14mm}
 *{box-sizing:border-box}
@@ -392,13 +392,13 @@ ${CASHBOOK_CSS}
 </style>
 </head>
 <body>
-<div class="noprint"><button onclick="print()">Print A4</button><span>AST-Logs logo · clean A4 paper</span></div>
+<div class="noprint"><button onclick="print()">Print A4</button><span>AMB Logs logo · clean A4 paper</span></div>
 <main class="page">${cashbookMarkup(doc)}${sealMarkup(doc)}</main>
 </body>
 </html>`;
 }
 
-// Clean A4 stationery. No app chrome. logoHref should be a data URL so a shared file still shows the AST-Logs logo.
+// Clean A4 stationery. No app chrome. logoHref should be a data URL so a shared file still shows the AMB Logs logo.
 export function a4Document(doc) {
   if (doc.kind === 'cashbook') return cashbookPage(doc);
   const logo = mark(doc.logoHref);
@@ -431,7 +431,7 @@ export function a4Document(doc) {
     ? slips
         .map(
           (s) => `<article class="slip">
-    <header class="band">${logo}<div><div class="biz">${esc(doc.business || 'AST-Logs')}</div><div class="product">AST-Logs · Fleet & Accounts</div></div></header>
+    <header class="band">${logo}<div><div class="biz">${esc(doc.business || 'AMB Logs')}</div><div class="product">AMB Logs · Fleet & Accounts</div></div></header>
     <p class="kicker">Official receipt</p>
     <h1>${esc(s.number)}</h1>
     <dl>
@@ -455,13 +455,13 @@ export function a4Document(doc) {
     <p class="foot">${esc(doc.footer || '')}</p>`;
   const letter = slips
     ? ''
-    : `<header class="band">${logo}<div><div class="biz">${esc(doc.business || 'AST-Logs')}</div><div class="product">AST-Logs · Fleet & Accounts</div><h1>${esc(doc.heading || 'Document')}</h1><p class="docno">${esc(doc.docNo || '')}</p></div></header><section class="meta">${meta}</section>`;
+    : `<header class="band">${logo}<div><div class="biz">${esc(doc.business || 'AMB Logs')}</div><div class="product">AMB Logs · Fleet & Accounts</div><h1>${esc(doc.heading || 'Document')}</h1><p class="docno">${esc(doc.docNo || '')}</p></div></header><section class="meta">${meta}</section>`;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(doc.docNo || doc.heading || 'AST-Logs')}</title>
+<title>${esc(doc.docNo || doc.heading || 'AMB Logs')}</title>
 <style>
 @page{size:A4;margin:14mm}
 *{box-sizing:border-box}
@@ -500,7 +500,7 @@ dd{margin:0;font-weight:650}
 </style>
 </head>
 <body>
-<div class="noprint"><button onclick="print()">Print A4</button><span>AST-Logs logo · clean A4 paper</span></div>
+<div class="noprint"><button onclick="print()">Print A4</button><span>AMB Logs logo · clean A4 paper</span></div>
 <main class="page">
 ${letter}
 ${tableHtml}

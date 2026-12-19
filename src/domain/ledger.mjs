@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: statement totals this module produces are printed with the logo on A4 paper and Excel sheets.
+// AMB Logs logo is integrated here: statement totals this module produces are printed with the logo on A4 paper and Excel sheets.
 // All amounts are integer minor units (for example, cents).
 // Pure functions: no I/O, no globals. Entries are plain objects. The shapes are described in docs/ARCHITECTURE.md.
 
@@ -60,7 +60,7 @@ export function statement(client, entries, { from, to, number }) {
 export function profitAndLoss(entries, { from, to }) {
   const inRange = (e) => !e.voided_at && e.business_date >= from && e.business_date <= to;
   const income = sum(entries.filter((e) => inRange(e) && e.type === 'fare'));
-  const expensesByCategory = {};
+  const expensesByCategory = Object.create(null);
   for (const e of entries.filter((x) => inRange(x) && x.type === 'expense')) {
     const cat = e.category || 'other';
     expensesByCategory[cat] = (expensesByCategory[cat] || 0) + e.amount_minor;
@@ -70,7 +70,7 @@ export function profitAndLoss(entries, { from, to }) {
   return {
     period: { from, to },
     income_minor: income,
-    expenses_by_category_minor: expensesByCategory,
+    expenses_by_category_minor: Object.fromEntries(Object.entries(expensesByCategory)),
     commission_minor: commission,
     expenses_minor: expenses,
     net_minor: income - expenses,
@@ -82,7 +82,7 @@ export function commissionFor(fare, shareBps) {
   if (!Number.isInteger(shareBps) || shareBps < 0 || shareBps > 10000) {
     throw new RangeError('share must be an integer 0..10000 basis points');
   }
-  return Math.round((fare.amount_minor * shareBps) / 10000);
+  return Number((BigInt(assertMinor(fare.amount_minor)) * BigInt(shareBps) + 5000n) / 10000n);
 }
 
 // Voiding is the only removal of financial rows. Voiding a fare also voids its commission.

@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: this scan guards the repository that publishes the logo.
+// AMB Logs logo is integrated here: this scan guards the repository that publishes the logo.
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';

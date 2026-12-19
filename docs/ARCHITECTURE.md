@@ -1,6 +1,6 @@
 # Architecture
 
-AST-Logs is a static site. The books stay in this browser. There is no server and no account.
+AMB Logs is a static site. The books stay in this browser. There is no server and no account.
 
 ## Modules
 
@@ -20,4 +20,4 @@ The statement total and `clientBalanceFromRows()` are compared before a save. Th
 
 ## Vault
 
-The on-disk vault record is version 1 and uses PBKDF2-SHA256. A backup is an `.astlogs` file, format 1. Both are described in `docs/FILE-FORMATS.md` when that note is published. Records written before `kdf.name` was stored still open when they use at least 600,000 iterations.
+The on-disk vault record is version 1 and uses PBKDF2-SHA256. A backup is an `.astlogs` file, format 1. Both are described in `docs/FORMATS.md` when that note is published. Records written before `kdf.name` was stored still open when they use at least 600,000 iterations.

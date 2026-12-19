@@ -1,4 +1,4 @@
-// AST-Logs logo is integrated here: these checks cover amounts and corrections behind the logo.
+// AMB Logs logo is integrated here: these checks cover amounts and corrections behind the logo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toMinor } from '../src/domain/money.mjs';
@@ -170,4 +170,26 @@ test('a taxi correction without a new percent keeps the old share', () => {
   };
   const next = reviseEntry(data, 'f', { amount_minor: 5000, date: '2026-05-01' });
   assert.equal(next.entries[0].driver_share_minor, 3000);
+});
+
+test('taxi correction creates missing commission when changing zero share to positive', () => {
+  const data = {
+    entries: [
+      {
+        id: 'fare',
+        type: 'fare',
+        taxi_trip: true,
+        amount_minor: 10000,
+        driver_share_minor: 0,
+        business_date: '2026-01-01',
+        vehicle_id: 'v',
+        driver_id: 'd',
+        voided_at: null,
+      },
+    ],
+  };
+  const next = reviseEntry(data, 'fare', { amount_minor: 10000, sharePercent: 60 });
+  assert.equal(next.entries[0].driver_share_minor, 6000);
+  assert.equal(next.entries[1].amount_minor, 6000);
+  assert.equal(next.entries[1].fare_id, 'fare');
 });

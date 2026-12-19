@@ -17,7 +17,7 @@ Stored in IndexedDB under the key `vault`. It does not contain the books.
 
 The books themselves are a second IndexedDB value, `data`, encrypted with that data key. The signing private key is inside those books.
 
-## Backup file (`.astlogs`, format 1)
+## Backup file (`.amblogs` / legacy `.astlogs`, format 1)
 
 39-byte header, then AES-GCM ciphertext. The header is additional authenticated data.
 
