@@ -2,6 +2,13 @@
 
 All notable changes to AMC-Logs are recorded here.
 
+## 1.9.0 — Client statements and native documents
+
+- One-click client report access; daily, Monday–Sunday weekly, full calendar-month, all-dates and inclusive custom dates.
+- True offline A4 PDF and editable Office Open XML Word exports, with the existing Excel and printable HTML choices. Print preview and file sharing with download fallback.
+- Reconciled opening, current-period fares, current-period payments, closing balance and amount owed/credit, with invalid-date blocking and exact minor-unit display.
+- One document number for an unchanged statement across formats in the same unlocked session. Signature payload verification supports PDF and Word; existing HTML/Excel and encrypted backups remain compatible.
+
 ## 1.8.0 — AMC-Logs (Ali Mubarik Chauffeur Logs)
 
 - Replaced the former AMB artwork with the supplied gold-on-black chauffeur identity, including the original reference, square app icons, favicon, document artwork and installation screenshots.

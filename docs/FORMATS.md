@@ -35,3 +35,9 @@ The plaintext is a JSON object with `meta`, `clients`, and `entries`, plus the o
 ## Statement signature
 
 A signed file carries a JSON block, `ASTSIG1`, over the cash-book rows. Verification uses the public key stored in this vault. A file signed by another vault does not verify here.
+
+## 1.9 client statement files
+
+The period is inclusive. A carried-forward opening balance is not a new fare or payment. Cash-book running balance is the inverse of the client's outstanding balance. Exported totals for period fares and period payments are computed directly in integer minor units, not from displayed floats. Amount due or credit is shown as a separate positive amount. Large amounts above Excel's 15-digit precision are stored as exact decimal text.
+
+The original HTML and Excel signature markers still work. Word uses an uncompressed Office Open XML package with an embedded accounting seal in `customXml/item1.xml`. PDF uses ISO PDF page objects with high-resolution JPEG page artwork and an embedded JSON signature attachment named `amc-signature.json`. PDF and DOCX files are real format containers, not renamed HTML. The PDF is not searchable text; use HTML print, DOCX or Excel for selectable text. The signed payload attests to accounting data, not visual layout or every byte of the file. Verify original downloads; a third-party editor may rewrite or remove embedded signature data. Export files are not encrypted and can be read by recipients.

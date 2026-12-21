@@ -288,7 +288,7 @@ button.d {
   overflow: visible;
 }
 .cashbook th {
-  background: #d9d9d9;
+  background: #e9e2d4;
   border: 1px solid #8d8d8d;
   padding: 8px 10px;
   text-align: left;
@@ -321,8 +321,9 @@ button.d {
   color: #111;
 }
 .cashbook .sum {
-  width: 280px;
-  margin: 0 0 0 48px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0;
 }
 .cashbook .thanks {
   margin-top: 22px;
@@ -434,4 +435,79 @@ label.narrow {
 :focus-visible {
   outline: 3px solid #be9950;
   outline-offset: 2px;
+}
+
+/* The report workflow keeps period, totals and export controls together. */
+.statement-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.statement-metrics > div {
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.statement-metrics span {
+  display: block;
+  font-size: 0.82rem;
+  opacity: 0.8;
+}
+.statement-metrics strong {
+  font-size: 1.12rem;
+  display: block;
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.statement-due {
+  border-color: #ba9340 !important;
+}
+.period-nav {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.period-nav label {
+  flex: 1;
+  min-width: 140px;
+  margin: 0;
+}
+.period-nav input {
+  margin-bottom: 0;
+}
+.period-range {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  margin: 10px 0;
+}
+.statement-export {
+  padding: 12px;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  margin: 12px 0;
+}
+.statement-export .toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.statement-export .toolbar button {
+  margin: 0;
+}
+.report-details summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding: 8px 0;
+}
+.report-details .cashbook {
+  overflow-x: auto;
+}
+@media (min-width: 720px) {
+  .statement-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

@@ -1,1 +1,1 @@
-self.AMC_CACHE_VERSION = 'amc-logs-1.8.0-65ee40d18e71';
+self.AMC_CACHE_VERSION = 'amc-logs-1.9.0-827f95c22b0e';

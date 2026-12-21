@@ -158,7 +158,7 @@ function unzipStored(buf) {
     if (sig === 0x06054b50 || sig === 0x02014b50) break;
     if (sig !== 0x04034b50)
       throw new Error(
-        'This Excel file was rewritten and cannot be verified. Use the original download or the A4 file.',
+        'This Office file was rewritten and cannot be verified. Use the original AMC-Logs download.',
       );
     const method = view.getUint16(p + 8, true);
     const size = view.getUint32(p + 18, true);
@@ -167,7 +167,7 @@ function unzipStored(buf) {
     const start = p + 30 + nameLen + extra;
     if (method !== 0)
       throw new Error(
-        'This Excel file was rewritten and cannot be verified. Use the original download or the A4 file.',
+        'This Office file was rewritten and cannot be verified. Use the original AMC-Logs download.',
       );
     files.push({
       name: new TextDecoder().decode(buf.subarray(p + 30, p + 30 + nameLen)),
@@ -202,7 +202,16 @@ function parseSeal(raw) {
 export function readSignedBytes(bytes) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (data.length >= 2 && data[0] === 0x50 && data[1] === 0x4b) {
-    const texts = unzipStored(data).flatMap((file) =>
+    const files = unzipStored(data);
+    const wordSeal = files.find((file) => file.name === 'customXml/item1.xml');
+    if (wordSeal) {
+      const match = new TextDecoder()
+        .decode(wordSeal.data)
+        .match(/<amc:seal\s[^>]*>([\s\S]*?)<\/amc:seal>/);
+      if (!match) throw new Error('The Word signature block is unreadable.');
+      return parseSeal(unescapeXml(match[1]));
+    }
+    const texts = files.flatMap((file) =>
       file.name.startsWith('xl/worksheets/') ? xmlTexts(new TextDecoder().decode(file.data)) : [],
     );
     const hit = texts.find((t) => t.startsWith('ASTSIG1:'));
@@ -210,6 +219,13 @@ export function readSignedBytes(bytes) {
     return parseSeal(hit.slice('ASTSIG1:'.length));
   }
   const html = new TextDecoder().decode(data);
+  if (html.startsWith('%PDF-')) {
+    const match = html.match(
+      /\/Type \/EmbeddedFile \/Subtype \/application#2Fjson \/Length \d+ >>\nstream\n([^\n]*)\nendstream/,
+    );
+    if (!match) throw new Error('This PDF has no AMC-Logs signature.');
+    return parseSeal(match[1]);
+  }
   const m = html.match(/id="ast-signature">([\s\S]*?)<\/script>/);
   if (!m) throw new Error('This file has no AMC-Logs signature.');
   return parseSeal(m[1]);

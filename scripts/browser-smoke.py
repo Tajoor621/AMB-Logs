@@ -1,6 +1,11 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 from os import environ
+from datetime import date, timedelta
+from calendar import monthrange
+import zipfile
+import xml.etree.ElementTree as ET
+import re
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=environ.get('CHROMIUM_EXECUTABLE') or None,args=['--no-sandbox'])
  c=b.new_context(viewport={'width':390,'height':844},accept_downloads=True)
@@ -23,27 +28,72 @@ with sync_playwright() as p:
  nav('taxi');f=form('driver');fill(f,'name','Sample driver');submit(f);page.get_by_text('Driver added',exact=True).wait_for()
  f=form('vehicle');fill(f,'plate','D 12345');fill(f,'model','Sedan');submit(f);page.get_by_text('Vehicle added',exact=True).wait_for()
  f=form('taxi');f.locator('[name="vehicle"]').select_option(index=1);f.locator('[name="driver"]').select_option(index=1);fill(f,'amount','360');fill(f,'share','60');submit(f);page.get_by_text('Taxi revenue saved:',exact=False).wait_for()
- nav('reports'); page.locator('.cashbook').wait_for();assert '60.00' in page.locator('.cashbook').inner_text()
+ nav('clients');page.locator('[data-act="client-statement"]').first.click();page.locator('.cashbook').wait_for()
+ assert '60.00' in page.locator('.cashbook').inner_text()
+ assert '60.00 AED' in page.locator('.statement-due').inner_text()
+ # Calendar navigation from a common anchor; all ranges are inclusive.
+ today=date.fromisoformat(page.locator('#period-anchor').input_value())
+ for kind,expected in [('daily',(today,today)),('weekly',(today-timedelta(days=today.weekday()),today+timedelta(days=6-today.weekday()))),('monthly',(today.replace(day=1),today.replace(day=monthrange(today.year,today.month)[1])) )]:
+  page.locator('#statement-period').select_option(kind)
+  assert str(expected[0]) in page.locator('.period-range').inner_text()
+  assert str(expected[1]) in page.locator('.period-range').inner_text()
+  assert '60.00 AED' in page.locator('.statement-due').inner_text()
+ page.locator('#statement-period').select_option('daily')
+ page.locator('[data-act="period-prev"]').click();assert '0.00 AED' in page.locator('.statement-due').inner_text()
+ page.locator('[data-act="period-today"]').click();assert '60.00 AED' in page.locator('.statement-due').inner_text()
+ page.locator('#statement-period').select_option('monthly')
  page.locator('[data-act="paper"][data-doc="statement"]').click();page.locator('#paper-frame').wait_for();page.frame_locator('#paper-frame').locator('body').wait_for();assert 'Sample client'.upper() in page.frame_locator('#paper-frame').locator('body').inner_text().upper()
  with page.expect_download() as d: page.locator('#paper-save').click()
- html=Path('/tmp/amc-smoke-statement.html');d.value.save_as(html);page.locator('#paper-close').click()
- with page.expect_download() as d:page.locator('[data-act="sheet"][data-doc="statement"]').click()
- d.value.save_as('/tmp/amc-smoke-statement.xlsx')
- nav('settings');f=form('verify');f.locator('input[type=file]').set_input_files(str(html));submit(f);page.get_by_text('Verified.',exact=False).first.wait_for()
+ html=Path('/tmp/amc-smoke-statement.html');base_name=Path(d.value.suggested_filename).stem;d.value.save_as(html);page.locator('#paper-close').click()
+ files=[html]
+ for fmt,ext in [('xlsx','xlsx'),('pdf','pdf'),('docx','docx')]:
+  page.locator('#statement-format').select_option(fmt)
+  with page.expect_download() as d:page.locator('[data-act="download-statement"]').click()
+  assert d.value.suggested_filename.endswith('.'+ext)
+  assert Path(d.value.suggested_filename).stem==base_name
+  path=Path('/tmp/amc-smoke-statement.'+ext);d.value.save_as(path);files.append(path)
+  page.get_by_text('statement downloaded.',exact=False).first.wait_for()
+  if ext=='pdf':
+   raw=path.read_bytes();assert raw.startswith(b'%PDF-1.7');assert re.search(rb'/Count [1-9]',raw);assert b'%%EOF' in raw
+  else:
+   with zipfile.ZipFile(path) as z:
+    assert z.testzip() is None
+    for name in z.namelist():
+     if name.endswith('.xml') or name.endswith('.rels'): ET.fromstring(z.read(name))
+    if ext=='docx':
+     doc=z.read('word/document.xml').decode()
+     assert 'Sample client' in doc and '120.00' in doc and '60.00' in doc and 'word/media/logo.jpg' in z.namelist()
+ # The app must offer the native file chooser when possible and download otherwise.
+ page.evaluate("() => Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false})")
+ page.locator('#statement-format').select_option('pdf')
+ with page.expect_download() as d:page.locator('[data-act="share"][data-doc="statement"]').click()
+ assert d.value.suggested_filename.endswith('.pdf')
+ page.get_by_text('file was downloaded instead.',exact=False).wait_for()
+ nav('settings')
+ for path in files:
+  f=form('verify');f.locator('input[type=file]').set_input_files(str(path));submit(f);page.get_by_text('Verified.',exact=False).first.wait_for()
+  page.wait_for_function("() => document.querySelector('[data-form=verify] input').files.length === 0")
  f=form('backup');fill(f,'pass',password)
  with page.expect_download() as d:submit(f)
  assert d.value.suggested_filename.endswith('.amclogs');d.value.save_as('/tmp/amc-smoke-backup.amclogs')
  page.locator('#lockBtn').click();f=form('unlock');fill(f,'pass',password);submit(f);page.locator('nav').wait_for()
  # Service worker first activation + actual offline reload.
- page.evaluate("navigator.serviceWorker.ready");page.wait_for_function('!!navigator.serviceWorker.controller')
+ page.evaluate("() => navigator.serviceWorker.ready");page.wait_for_function('() => !!navigator.serviceWorker.controller')
  c.set_offline(True);page.reload(wait_until='load');page.locator('form[data-form=unlock]').wait_for();f=form('unlock');fill(f,'pass',password);submit(f);page.locator('nav').wait_for()
  nav('reports');assert 'Sample client'.upper() in page.locator('.cashbook').inner_text().upper()
+ # PDF and native Word must also download from the cached offline app.
+ for fmt in ('pdf','docx'):
+  page.locator('#statement-format').select_option(fmt)
+  with page.expect_download() as d:page.locator('[data-act="download-statement"]').click()
+  assert d.value.suggested_filename.endswith('.'+fmt)
+  page.get_by_text('statement downloaded.',exact=False).first.wait_for()
  c.set_offline(False)
  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
  if environ.get('AMC_SCREENSHOTS'):
+  page.locator('#statement-format').select_option('pdf');page.locator('[data-act=period-today]').click();page.evaluate('() => window.scrollTo(0,0)')
   page.set_viewport_size({'width':720,'height':1280})
   page.screenshot(path='screenshots/narrow.png')
-  page.set_viewport_size({'width':1280,'height':720})
+  page.set_viewport_size({'width':1280,'height':720});page.evaluate('() => window.scrollTo(0,0)')
   page.screenshot(path='screenshots/wide.png')
  # Verify an actual restore and pre-restore rollback using a synthetic backup.
  nav('settings');f=form('restore');f.locator('input[type=file]').set_input_files('/tmp/amc-smoke-backup.amclogs')
@@ -58,7 +108,7 @@ with sync_playwright() as p:
   page.get_by_text('Backup restored.',exact=False).wait_for()
   page.locator('[data-act="revert-restore"]').click();page.get_by_text('The books from before the last restore are back.').wait_for()
 
- print('PASS: Setup, lock/unlock, clients, fare/payment, fleet driver/vehicle/revenue, A4 preview, Excel, signature, backup/restore, rollback, offline reload, mobile width.')
+ print('PASS: Setup, lock/unlock, clients, fare/payment, fleet driver/vehicle/revenue, daily/weekly/monthly calendar navigation, A4 preview, PDF/Word/Excel exports, offline PDF/Word, signature, backup/restore, rollback, offline reload, mobile width.')
  print('Page errors:',errors)
  assert not errors
  b.close()

@@ -1,5 +1,5 @@
 {
-  "cache": "amc-logs-1.8.0-65ee40d18e71",
+  "cache": "amc-logs-1.9.0-827f95c22b0e",
   "assets": [
     "./app.css",
     "./app.js",
@@ -33,6 +33,8 @@
     "./src/domain/validate.mjs",
     "./src/export/cells.mjs",
     "./src/export/documents.mjs",
+    "./src/export/pdf.mjs",
+    "./src/export/word.mjs",
     "./src/security/passphrase.mjs",
     "./src/security/sign.mjs",
     "./src/security/vault.mjs",

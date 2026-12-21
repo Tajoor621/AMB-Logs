@@ -15,7 +15,7 @@ export function clientsView() {
       cur,
     ),
     money(c.default_fare_minor, cur),
-    `<button data-act="client-edit" data-id="${c.id}">Edit</button><button data-act="toggle" data-id="${c.id}">${c.is_active ? 'Deactivate' : 'Reactivate'}</button>`,
+    `<button class="p" data-act="client-statement" data-id="${c.id}">Statement</button><button data-act="client-edit" data-id="${c.id}">Edit</button><button data-act="toggle" data-id="${c.id}">${c.is_active ? 'Deactivate' : 'Reactivate'}</button>`,
   ]);
   const editing = clientEdit ? S.clients.find((c) => c.id === clientEdit) : null;
   return `<div class="card"><h2>Add client</h2><form data-form="client"><div class="row">
@@ -30,6 +30,12 @@ ${editing ? `<div class="card"><h2>Edit client</h2><form data-form="client-edit"
 
 export const handlers = {
   actions: {
+    'client-statement': (b) => {
+      ui.repClient = b.dataset.id;
+      ui.view = 'reports';
+      ui.render();
+      window.scrollTo(0, 0);
+    },
     toggle: async (b) => {
       const c = ui.S.clients.find((x) => x.id === b.dataset.id);
       c.is_active = !c.is_active;

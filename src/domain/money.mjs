@@ -20,3 +20,30 @@ export function toMinor(value) {
   if (!Number.isSafeInteger(minor)) throw new Error('Amount is too large');
   return minor;
 }
+
+// Preserve exact cents even at the upper end of the safe-integer range.
+export function minorText(minor) {
+  if (!Number.isSafeInteger(minor)) throw new RangeError('Invalid minor-unit amount');
+  const abs = BigInt(Math.abs(minor));
+  return (
+    (minor < 0 ? '-' : '') +
+    (abs / 100n).toString() +
+    '.' +
+    (abs % 100n).toString().padStart(2, '0')
+  );
+}
+
+// Normal spreadsheet cells stay numeric. Excel stores at most 15 significant digits;
+// larger values must remain exact decimal text instead of silently losing cents.
+export function exportMajor(minor) {
+  const decimal = minorText(minor);
+  const n = Number(decimal);
+  return Math.abs(minor) <= 999999999999999 && n.toFixed(2) === decimal ? n : decimal;
+}
+
+export function displayMajor(value) {
+  if (value == null || value === '') return '';
+  if (typeof value === 'string' && /^-?\d+\.\d{2}$/.test(value)) return value;
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(2) : '';
+}

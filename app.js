@@ -24,8 +24,10 @@ import {
   auditExport,
   booksDigest,
 } from './src/domain/audit.mjs';
-import { toMinor } from './src/domain/money.mjs';
-import { localDate } from './src/domain/dates.mjs';
+import { toMinor, minorText } from './src/domain/money.mjs';
+import { localDate, calendarDate, calendarPeriod } from './src/domain/dates.mjs';
+import { pdfStatement } from './src/export/pdf.mjs';
+import { wordStatement } from './src/export/word.mjs';
 import { reviseEntry } from './src/domain/revise.mjs';
 import { csvField } from './src/export/cells.mjs';
 import { passphraseStrength } from './src/security/passphrase.mjs';
@@ -85,7 +87,7 @@ const esc = (s) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
-const money = (m, cur) => `${(m / 100).toFixed(2)} ${esc(cur)}`;
+const money = (m, cur) => (Number.isSafeInteger(m) ? `${minorText(m)} ${esc(cur)}` : '—');
 const sumOf = (l) => l.reduce((t, e) => t + e.amount_minor, 0);
 const stamp = (e) => String(e?.created_at || e?.id || '');
 const asc = (a, b) =>
@@ -313,8 +315,12 @@ let draftType = 'fare',
   ledgerFilter = 'all',
   repFrom = null,
   repTo = null,
+  repKind = 'monthly',
+  repAnchor = null,
+  repFormat = 'pdf',
   repClient = null,
   lastSt = null,
+  statementIssuance = null,
   idle = 0,
   hiddenAt = 0,
   taxiEdit = null,
@@ -453,31 +459,62 @@ async function ensureLogo() {
 }
 const fileSafe = (s) =>
   String(s || 'amc-logs')
-    .replace(/[^\w.-]+/g, '-')
+    .replace(/[^\p{L}\p{N}_.-]+/gu, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80) || 'amc-logs';
 function reportBounds() {
-  const t = localDate();
+  const today = localDate();
+  if (['daily', 'weekly', 'monthly'].includes(repKind)) {
+    return { ...calendarPeriod(repKind, repAnchor || today), invalid: false };
+  }
+  if (repKind === 'custom') {
+    const from = repFrom ?? today,
+      to = repTo ?? today;
+    try {
+      calendarDate(from);
+      calendarDate(to);
+      return { from, to, invalid: from > to };
+    } catch {
+      return { from, to, invalid: true };
+    }
+  }
+  // All dates includes every active recorded business date, even a future-dated entry.
   const dates = (S?.entries || [])
     .filter((e) => !e.voided_at && e.business_date)
     .map((e) => e.business_date)
     .sort();
-  const from = repFrom || dates[0] || `${t.slice(0, 8)}01`;
-  const to = repTo || t;
-  return { from, to, invalid: from > to };
+  return {
+    from: dates.length && dates[0] < today ? dates[0] : today,
+    to: dates.length && dates.at(-1) > today ? dates.at(-1) : today,
+    invalid: false,
+  };
 }
 function liveStatement(number) {
   const c = activeClient();
+  for (const e of S.entries) {
+    if (!e.voided_at && e.client_id === c.id && ['fare', 'receipt'].includes(e.type)) {
+      try {
+        calendarDate(e.business_date);
+      } catch {
+        throw new Error('Correct the invalid client transaction date in Ledger before exporting.');
+      }
+    }
+  }
   const { from, to, invalid } = reportBounds();
   if (invalid) throw new Error('"From" must be on or before "To"');
   return { ...statement(c, S.entries, from, to, number || ''), name: c.name };
 }
 async function stampedStatement() {
   const preview = liveStatement('');
+  const key = JSON.stringify([activeClient().id, S.meta, S.signing?.fingerprint, preview]);
+  // The same unchanged statement has the same reference across PDF, Word, Excel and print.
+  // If the ledger changes or a restored vault has a different sequence, issue a new reference.
+  if (statementIssuance?.key === key && statementIssuance.seq === S.seq)
+    return { ...preview, number: statementIssuance.number };
   S.seq = (S.seq || 0) + 1;
-  const { to } = reportBounds();
-  const number = `AMC-${to.slice(0, 4)}-${String(S.seq).padStart(6, '0')}`;
+  const number = `AMC-${preview.to.slice(0, 4)}-${String(S.seq).padStart(6, '0')}`;
   await save();
+  statementIssuance = { key, number, seq: S.seq };
   return { ...preview, number };
 }
 function activeClient() {
@@ -500,11 +537,13 @@ function receiptList(client, from, to) {
 }
 const slipNo = (e) =>
   `RCT-${e.business_date.split('-').join('')}-${e.id.slice(0, 4).toUpperCase()}`;
-function statementPaper() {
+function statementData() {
   if (!lastSt) throw new Error('Choose a client first');
   const book = cashbookFrom(lastSt);
-  return a4Document({
+  return {
     kind: 'cashbook',
+    business: S.meta.business,
+    period: book.period,
     title: book.title,
     asOf: book.asOf,
     logoHref,
@@ -515,7 +554,10 @@ function statementPaper() {
     thanks: 'Thanks for your business',
     sealJson: fileSeal?.json,
     sealFingerprint: fileSeal?.fingerprint,
-  });
+  };
+}
+function statementPaper() {
+  return a4Document(statementData());
 }
 function statementBook() {
   if (!lastSt) throw new Error('Choose a client first');
@@ -530,7 +572,7 @@ function statementBook() {
         name: 'Statement',
         rows: [
           [{ v: String(book.title || 'Statement').toUpperCase(), header: true }],
-          [book.asOf],
+          [book.period, S.meta.currency],
           [],
           head,
           ...book.rows.map((r) => [
@@ -624,7 +666,7 @@ function showPaper(html, name) {
   wrap.id = 'paper-view';
   wrap.innerHTML = `<div class="bar">
   <button type="button" id="paper-print">Print</button>
-  <button type="button" id="paper-save">Download</button>
+  <button type="button" id="paper-save">Download HTML</button>
   <button type="button" id="paper-close" class="ghost">Close</button>
 </div><iframe id="paper-frame" title="AMC-Logs paper"></iframe>`;
   document.body.appendChild(wrap);
@@ -704,6 +746,8 @@ async function signCurrent(kind) {
 }
 async function brandedFile(doc, fmt) {
   if (doc !== 'statement' && doc !== 'receipts') throw new Error('Unknown export');
+  if (!(doc === 'statement' ? ['pdf', 'docx', 'a4', 'xlsx'] : ['a4', 'xlsx']).includes(fmt))
+    throw new Error('Unknown file format');
   await ensureLogo();
   if (!logoBytes || !logoHref)
     throw new Error('The AMC-Logs logo could not load. Reload the app before exporting.');
@@ -713,15 +757,36 @@ async function brandedFile(doc, fmt) {
   fileSeal = await signCurrent(doc);
   const htmlType = 'text/html;charset=utf-8';
   const sheetType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const statementName =
+    doc === 'statement'
+      ? fileSafe(
+          `${lastSt.number}-${fileSafe(lastSt.name).slice(0, 28)}-${lastSt.from}-${lastSt.to}`,
+        )
+      : '';
+  if (doc === 'statement' && (fmt === 'pdf' || fmt === 'docx')) {
+    const data = statementData();
+
+    return fmt === 'pdf'
+      ? {
+          name: statementName + '.pdf',
+          type: 'application/pdf',
+          data: await pdfStatement(data, logoHref),
+        }
+      : {
+          name: statementName + '.docx',
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          data: wordStatement(data, logoBytes),
+        };
+  }
   if (doc === 'statement' && fmt === 'a4')
     return {
-      name: `${fileSafe(lastSt?.number || 'statement')}.html`,
+      name: statementName + '.html',
       type: htmlType,
       data: statementPaper(),
     };
   if (doc === 'statement' && fmt === 'xlsx')
     return {
-      name: `${fileSafe(lastSt?.number || 'statement')}.xlsx`,
+      name: statementName + '.xlsx',
       type: sheetType,
       data: statementBook(),
     };
@@ -766,11 +831,15 @@ function lock() {
   pending = null;
   newCodeText = null;
   lastSt = null;
+  statementIssuance = null;
   verifyText = '';
   verifyOk = false;
   repClient = null;
   repFrom = null;
   repTo = null;
+  repKind = 'monthly';
+  repAnchor = null;
+  repFormat = 'pdf';
   entryEdit = null;
   clientEdit = null;
   taxiEdit = null;
@@ -858,7 +927,7 @@ function render() {
   if (keepId) {
     const next = document.getElementById(keepId);
     if (next) {
-      next.focus();
+      next.focus({ preventScroll: true });
       if (keepSel) next.setSelectionRange(keepSel[0], keepSel[1]);
     }
   }
@@ -932,6 +1001,24 @@ const ui = {
   },
   set repTo(value) {
     repTo = value;
+  },
+  get repKind() {
+    return repKind;
+  },
+  set repKind(value) {
+    repKind = value;
+  },
+  get repAnchor() {
+    return repAnchor;
+  },
+  set repAnchor(value) {
+    repAnchor = value;
+  },
+  get repFormat() {
+    return repFormat;
+  },
+  set repFormat(value) {
+    repFormat = value;
   },
   get repClient() {
     return repClient;

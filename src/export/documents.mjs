@@ -2,6 +2,7 @@
 // Pure builders. No DOM, no network. Amounts in sheet rows are numbers.
 
 import { neutralizeCell } from './cells.mjs';
+import { displayMajor, exportMajor } from '../domain/money.mjs';
 
 const text = new TextEncoder();
 
@@ -14,6 +15,7 @@ const esc = (s) =>
   );
 
 function safeText(value) {
+  if (typeof value === 'string' && /^-?\d+\.\d{2}$/.test(value)) return value;
   const safe = neutralizeCell(value);
   return typeof safe === 'number' ? String(safe) : safe;
 }
@@ -264,10 +266,7 @@ function mark(logoHref) {
 }
 
 function plain(n) {
-  if (n == null || n === '') return '';
-  const v = Number(n);
-  if (!Number.isFinite(v)) return '';
-  return v.toFixed(2);
+  return displayMajor(n);
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -280,24 +279,25 @@ function prettyDate(iso) {
 // Running balance is cash in minus cash out, in major units.
 // Final balance equals -(opening + fares - receipts) / 100, the client balance with the sign flipped.
 export function cashbookFrom(st) {
-  let pos = 0;
+  let pos = -(st.opening || 0);
+  let faresMinor = 0,
+    paidMinor = 0;
   const rows = [];
-  const major = (minor) => Number((Number(minor) / 100).toFixed(2));
+  const major = exportMajor;
   if (st.opening) {
-    const owed = st.opening > 0;
-    const amt = Math.abs(st.opening);
-    pos = -st.opening;
     rows.push({
       date: prettyDate(st.from),
       notes: 'Opening balance',
-      cashIn: owed ? null : major(amt),
-      cashOut: owed ? major(amt) : null,
+      cashIn: null,
+      cashOut: null,
       balance: major(pos),
     });
   }
   for (const e of st.lines || []) {
     const cashIn = e.type === 'receipt' ? e.amount_minor : 0;
     const cashOut = e.type === 'fare' ? e.amount_minor : 0;
+    paidMinor += cashIn;
+    faresMinor += cashOut;
     pos += cashIn - cashOut;
     const written = String(e.description || '').trim();
     const notes =
@@ -312,12 +312,21 @@ export function cashbookFrom(st) {
       balance: major(pos),
     });
   }
-  const totalOutMinor = Math.round(rows.reduce((s, r) => s + (r.cashOut || 0) * 100, 0));
-  const totalInMinor = Math.round(rows.reduce((s, r) => s + (r.cashIn || 0) * 100, 0));
-  const summary = [['Total', major(totalOutMinor)]];
-  if (totalInMinor) summary.push(['Received', major(totalInMinor)]);
-  summary.push(['Balance', major(pos)]);
-  return { rows, summary, asOf: prettyDate(st.to), title: st.name || '', closing: major(pos) };
+  const summary = [
+    ['Opening balance (owed + / credit -)', major(st.opening || 0)],
+    ['Period fares', major(faresMinor)],
+    ['Period payments', major(paidMinor)],
+    ['Balance', major(pos)],
+    [pos > 0 ? 'Credit balance' : 'Amount due', major(Math.abs(pos))],
+  ];
+  return {
+    rows,
+    summary,
+    asOf: prettyDate(st.to),
+    period: `${prettyDate(st.from)} to ${prettyDate(st.to)}`,
+    title: st.name || '',
+    closing: major(pos),
+  };
 }
 
 const CASHBOOK_CSS = `
@@ -327,12 +336,12 @@ const CASHBOOK_CSS = `
 .cashbook h1{text-align:center;font-size:18pt;letter-spacing:.06em;margin:8mm 0 8mm;font-weight:700;color:#111}
 .cashbook .asof{margin:0 0 5mm;font-size:11pt;color:#111}
 .cashbook table{width:100%;border-collapse:collapse;display:table;white-space:normal;overflow:visible}
-.cashbook th{background:#d9d9d9;border:1px solid #8d8d8d;padding:2mm 2.2mm;text-align:left;font-weight:650;font-size:11pt;letter-spacing:0;text-transform:none;color:#111}
+.cashbook th{background:#e9e2d4;border:1px solid #8d8d8d;padding:2mm 2.2mm;text-align:left;font-weight:650;font-size:11pt;letter-spacing:0;text-transform:none;color:#111}
 .cashbook td{border:1px solid #b5b5b5;padding:2mm 2.2mm;background:#fff;color:#111;vertical-align:middle}
 .cashbook td.out{background:#f4b6c8}
 .cashbook .num,.cashbook th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cashbook h2{font-size:13pt;margin:8mm 0 3mm;font-weight:700;color:#111}
-.cashbook .sum{width:70mm;margin:0 0 0 22mm}
+.cashbook .sum{width:100%;max-width:120mm;margin:0}
 .cashbook .thanks{margin-top:12mm;font-size:12pt}
 .cashbook .docno{margin:2mm 0 0;color:#64748b;font-size:9pt}
 `;
@@ -353,7 +362,7 @@ export function cashbookMarkup(doc) {
   return `<section class="cashbook">
 <div class="mark">${mark(doc.logoHref)}</div>
 <h1>${title}</h1>
-<p class="asof">${esc(doc.asOf || '')}</p>
+<p class="asof">Statement period: ${esc(doc.period || doc.asOf || '')} · ${esc(doc.currency || '')}</p>
 <table>
 <thead><tr><th>Date</th><th>Notes</th><th class="num">Cash In</th><th class="num">Cash Out</th><th class="num">Balance</th></tr></thead>
 <tbody>${body || '<tr><td colspan="5">No lines in this period.</td></tr>'}</tbody>
@@ -388,7 +397,7 @@ html,body{margin:0;background:#fff;color:#111}
 ${CASHBOOK_CSS}
 .noprint{position:sticky;top:0;background:#352814;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center}
 .noprint button{background:#fff;color:#352814;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700}
-@media print{.noprint{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{width:auto}}
+@media print{.noprint{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{width:auto}thead{display:table-header-group}tr{break-inside:avoid}.sum{break-inside:avoid}}
 </style>
 </head>
 <body>

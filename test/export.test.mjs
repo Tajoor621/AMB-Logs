@@ -139,7 +139,8 @@ test('cash book balance matches the client ledger with the sign flipped', () => 
   });
   assert.equal(book.asOf, '30-Oct-2026');
   assert.equal(book.rows[0].notes, 'Opening balance');
-  assert.equal(book.rows[0].cashOut, 100);
+  assert.equal(book.rows[0].cashOut, null);
+  assert.equal(book.rows[0].balance, -100);
   assert.equal(book.rows[0].balance, -100);
   assert.equal(book.rows[1].notes, 'Home - Office - Home');
   assert.equal(book.rows[1].balance, -220);
@@ -147,9 +148,11 @@ test('cash book balance matches the client ledger with the sign flipped', () => 
   assert.equal(book.rows[2].notes, 'cash');
   assert.equal(book.rows[2].balance, -160);
   assert.deepEqual(book.summary, [
-    ['Total', 220],
-    ['Received', 60],
+    ['Opening balance (owed + / credit -)', 100],
+    ['Period fares', 120],
+    ['Period payments', 60],
     ['Balance', -160],
+    ['Amount due', 160],
   ]);
   assert.equal(book.closing, -160);
 });
