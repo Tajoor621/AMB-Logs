@@ -147,6 +147,11 @@ export async function changePassphrase(
   }
   const check = await unlockWithPassphrase(record, current);
   if (!eq(check, dek)) throw new Error('DEK mismatch');
+  check.fill(0);
+  return rewrapPassphrase(record, dek, next, Math.max(iterations, record.kdf.iterations));
+}
+
+async function rewrapPassphrase(record, dek, next, iterations) {
   const salt = rand(16);
   const pass = await wrap(await kekFromPassphrase(next, salt, iterations), dek);
   return {
@@ -157,6 +162,20 @@ export async function changePassphrase(
       pass,
     },
   };
+}
+
+// A valid recovery code authenticates the same DEK. No books or recovery record
+// are replaced; the caller must verify existing ciphertext before persisting.
+export async function resetPassphraseWithRecovery(record, recoveryCode, next) {
+  assertKdf(record);
+  assertPassphrase(next);
+  const dek = await unlockWithRecovery(record, recoveryCode);
+  try {
+    return { ...(await rewrapPassphrase(record, dek, next, record.kdf.iterations)), dek };
+  } catch (error) {
+    dek.fill(0);
+    throw error;
+  }
 }
 
 // .astlogs backup: fresh salt and nonce per export; header is authenticated as AAD.

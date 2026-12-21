@@ -30,11 +30,12 @@ import { pdfStatement } from './src/export/pdf.mjs';
 import { wordStatement } from './src/export/word.mjs';
 import { reviseEntry } from './src/domain/revise.mjs';
 import { csvField } from './src/export/cells.mjs';
-import { passphraseStrength } from './src/security/passphrase.mjs';
+import { assertPassphrase, passphraseStrength } from './src/security/passphrase.mjs';
 import {
   createVault,
   unlockWithPassphrase,
   unlockWithRecovery,
+  resetPassphraseWithRecovery,
   rotateRecoveryCode,
   changePassphrase,
   encryptBackup,
@@ -243,11 +244,58 @@ async function sealJSON(obj) {
     ),
   };
 }
-async function openJSON(sealed) {
-  const k = await subtle.importKey('raw', dek, 'AES-GCM', false, ['decrypt']);
+async function openJSON(sealed, keyBytes = dek) {
+  const k = await subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']);
   return JSON.parse(
     dec.decode(await subtle.decrypt({ name: 'AES-GCM', iv: sealed.iv }, k, sealed.ct)),
   );
+}
+// Change only the authenticated wrapping record. Compare both stored values in
+// the write transaction so a concurrent tab cannot replace the verified vault.
+async function resetWithRecovery(code, next) {
+  const current = await kvGet('vault');
+  const sealed = await kvGet('data');
+  if (!current || !sealed) throw new Error('Encrypted books missing. Nothing was changed.');
+  const result = await resetPassphraseWithRecovery(current, code, next);
+  let books;
+  try {
+    try {
+      books = await openJSON(sealed, result.dek);
+    } catch {
+      throw new Error('Encrypted books could not be opened. Nothing was changed.');
+    }
+    assertPassphrase(next, books?.meta?.business);
+    const db = await idb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite');
+      const store = tx.objectStore('kv');
+      const vaultRead = store.get('vault');
+      const dataRead = store.get('data');
+      let changed = false;
+      dataRead.onsuccess = () => {
+        if (
+          JSON.stringify(vaultRead.result) !== JSON.stringify(current) ||
+          JSON.stringify(dataRead.result) !== JSON.stringify(sealed)
+        ) {
+          changed = true;
+          tx.abort();
+          return;
+        }
+        store.put(result.record, 'vault');
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () =>
+        reject(
+          changed
+            ? new Error('Vault changed in another tab. Close other tabs and try again.')
+            : tx.error || new Error('Passphrase reset was not saved.'),
+        );
+    });
+    record = result.record;
+  } finally {
+    result.dek.fill(0);
+    zeroPrivateJwk(books);
+  }
 }
 const save = async ({ repair = false, initialRecord = null } = {}) => {
   const before = savedSnap ? JSON.parse(JSON.stringify(savedSnap)) : null;
@@ -1110,6 +1158,7 @@ const ui = {
   render,
   lock,
   openApp,
+  resetWithRecovery,
   wipeSecrets,
   bump,
   showPaper,
@@ -1280,7 +1329,7 @@ document.addEventListener('input', (e) => {
   if (
     form &&
     e.target.name === 'pass' &&
-    (form.dataset.form === 'setup' || form.dataset.form === 'pass-change')
+    ['setup', 'pass-change', 'recover-reset'].includes(form.dataset.form)
   ) {
     const meter = form.querySelector('[data-meter]');
     if (meter) {

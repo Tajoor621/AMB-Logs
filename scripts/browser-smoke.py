@@ -21,6 +21,7 @@ with sync_playwright() as p:
  password='Example correct horse 83!'
  fill(f,'pass',password);fill(f,'pass2',password);submit(f)
  page.locator('h2',has_text='Save your recovery code').wait_for()
+ recovery=page.locator('.big.break').inner_text()
  form('ack').locator('input').check();submit(form('ack'));page.get_by_text('Vault created.',exact=False).wait_for()
  nav('clients');f=form('client');fill(f,'name','Sample client');fill(f,'fare','120');submit(f);page.get_by_text('Client added: Sample client').wait_for()
  nav('dashboard');page.locator('[data-act="new"][data-type="fare"]').click();f=form('entry');fill(f,'desc','Test trip');submit(f);page.get_by_text('Saved fare:',exact=False).wait_for()
@@ -108,6 +109,44 @@ with sync_playwright() as p:
   page.get_by_text('Backup restored.',exact=False).wait_for()
   page.locator('[data-act="revert-restore"]').click();page.get_by_text('The books from before the last restore are back.').wait_for()
 
+ # Reset the passphrase locally, using only the generated recovery credential.
+ def encrypted_books():
+  return page.evaluate("""async () => {
+   const db = await new Promise((resolve,reject) => {
+    const r = indexedDB.open('ast-logs',1);
+    r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+   });
+   try {
+    return await new Promise((resolve,reject) => {
+     const r = db.transaction('kv').objectStore('kv').get('data');
+     r.onsuccess = () => resolve(JSON.stringify(r.result)); r.onerror = () => reject(r.error);
+    });
+   } finally { db.close(); }
+  }""")
+ before=encrypted_books()
+ page.locator('#lockBtn').click()
+ next_password='Another synthetic test passphrase 78!'
+ wrong=('1' if recovery[0]=='0' else '0')+recovery[1:]
+ def reset_form(code,confirm):
+  page.locator('details summary').click()
+  f=form('recover-reset');fill(f,'code',code);fill(f,'pass',next_password);fill(f,'pass2',confirm);submit(f)
+ reset_form(wrong,next_password)
+ page.get_by_text('wrong recovery code',exact=True).wait_for()
+ assert encrypted_books()==before
+ reset_form(recovery,'Mismatched test passphrase')
+ page.get_by_text('Passphrases do not match.',exact=True).wait_for()
+ assert encrypted_books()==before
+ reset_form(recovery,next_password)
+ page.get_by_text('Passphrase reset. Unlock using your new passphrase.',exact=True).wait_for()
+ assert encrypted_books()==before
+ f=form('unlock');fill(f,'pass',password);submit(f)
+ page.get_by_text('wrong passphrase',exact=True).wait_for()
+ f=form('unlock');fill(f,'pass',next_password);submit(f);page.locator('nav').wait_for()
+ nav('clients');page.locator('[data-act="client-statement"]').first.click()
+ assert '60.00 AED' in page.locator('.statement-due').inner_text()
+ assert encrypted_books()==before
+
+ print('PASS: Recovery reset, encrypted books unchanged, incorrect recovery rejected, old passphrase rejected, new passphrase accepted.')
  print('PASS: Setup, lock/unlock, clients, fare/payment, fleet driver/vehicle/revenue, daily/weekly/monthly calendar navigation, A4 preview, PDF/Word/Excel exports, offline PDF/Word, signature, backup/restore, rollback, offline reload, mobile width.')
  print('Page errors:',errors)
  assert not errors

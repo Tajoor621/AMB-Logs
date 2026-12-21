@@ -2,6 +2,12 @@
 
 All notable changes to AMC-Logs are recorded here.
 
+## 1.9.1 — Safe passphrase recovery
+
+- Reset a forgotten passphrase directly from the lock screen using the previously saved recovery code.
+- Authenticate the existing encrypted books before replacing only the passphrase wrapper; preserve the data key, recovery code and encrypted records.
+- Reject incorrect recovery codes, mismatched passphrases and concurrent vault changes without writing anything.
+
 ## 1.9.0 — Client statements and native documents
 
 - One-click client report access; daily, Monday–Sunday weekly, full calendar-month, all-dates and inclusive custom dates.

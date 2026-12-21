@@ -9,6 +9,7 @@ import {
   encryptBackup,
   decryptBackup,
   changePassphrase,
+  resetPassphraseWithRecovery,
 } from '../src/security/vault.mjs';
 
 const PASS = 'correct horse battery';
@@ -122,4 +123,27 @@ test('non-AMC-Logs and weak-KDF files are rejected before decryption', async () 
   new DataView(weak.buffer).setUint32(7, 1000);
   await assert.rejects(decryptBackup(PASS, weak), /too weak/);
   await assert.rejects(encryptBackup(PASS, new Uint8Array([1]), { iterations: 1000 }), /minimum/);
+});
+
+test('recovery resets only the passphrase wrapper and preserves the DEK', async () => {
+  const v = await createVault(PASS);
+  const old = structuredClone(v.record);
+  const next = 'a new private test passphrase';
+  const wrong = (v.recoveryCode[0] === '0' ? '1' : '0') + v.recoveryCode.slice(1);
+  await assert.rejects(resetPassphraseWithRecovery(v.record, wrong, next), /wrong recovery code/);
+  await assert.rejects(
+    resetPassphraseWithRecovery(v.record, v.recoveryCode, 'short'),
+    /at least 12/,
+  );
+  assert.deepEqual(v.record, old);
+  const changed = await resetPassphraseWithRecovery(v.record, v.recoveryCode, next);
+  assert.deepEqual(changed.dek, v.dek);
+  assert.deepEqual(changed.record.recov, old.recov);
+  assert.equal(changed.record.kdf.iterations, old.kdf.iterations);
+  assert.notDeepEqual(changed.record.kdf.salt, old.kdf.salt);
+  assert.notDeepEqual(changed.record.pass, old.pass);
+  await assert.rejects(unlockWithPassphrase(changed.record, PASS), /wrong passphrase/);
+  assert.deepEqual(await unlockWithPassphrase(changed.record, next), v.dek);
+  assert.deepEqual(await unlockWithRecovery(changed.record, v.recoveryCode), v.dek);
+  assert.deepEqual(v.record, old);
 });
