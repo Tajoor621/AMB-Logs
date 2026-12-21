@@ -14,11 +14,15 @@ export function backupPanel() {
 <label class="check"><input type="checkbox" required> I understand current data will be replaced</label><button class="p">Restore</button></form>
 ${hasPreRestore ? '<p><button type="button" data-act="revert-restore">Put back the books from before the last restore</button></p>' : ''}</div>
 <div class="card"><h2>Recovery code</h2><form data-form="rotate"><label>Passphrase<input name="pass" type="password" required></label><button class="p">Generate new recovery code</button></form>
-${newCodeText ? `<p class="big break">${esc(newCodeText)}</p><p class="muted">The previous code no longer works. Store this one now.</p>` : ''}</div>`;
+${newCodeText ? `<p class="big break">${esc(newCodeText)}</p><p class="muted">The previous code no longer works. Store this one now.</p><button type="button" data-act="download-rotated-recovery">Download recovery code</button>` : ''}</div>`;
 }
 
 export const handlers = {
   actions: {
+    'download-rotated-recovery': () => {
+      if (!ui.newCodeText) throw new Error('No new recovery code available.');
+      ui.saveBytes('AMC-Logs-recovery-code.txt', 'text/plain;charset=utf-8', ui.newCodeText + '\n');
+    },
     'revert-restore': async () => {
       const sealed = await ui.kvGet('pre-restore');
       if (!sealed) throw new Error('No pre-restore copy on this device.');

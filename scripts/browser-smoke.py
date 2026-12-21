@@ -19,9 +19,12 @@ with sync_playwright() as p:
  def nav(n):page.locator(f'nav [data-view="{n}"]').click()
  f=form('setup'); assert f.locator('[name="cur"]').input_value()=='AED'
  password='Example correct horse 83!'
- fill(f,'pass',password);fill(f,'pass2',password);submit(f)
+ fill(f,'setupCode','1234');fill(f,'pass',password);fill(f,'pass2',password);submit(f)
  page.locator('h2',has_text='Save your recovery code').wait_for()
  recovery=page.locator('.big.break').inner_text()
+ with page.expect_download() as d:page.locator('[data-act="download-recovery"]').click()
+ assert d.value.suggested_filename=='AMC-Logs-recovery-code.txt'
+ assert Path(d.value.path()).read_text().strip()==recovery
  form('ack').locator('input').check();submit(form('ack'));page.get_by_text('Vault created.',exact=False).wait_for()
  nav('clients');f=form('client');fill(f,'name','Sample client');fill(f,'fare','120');submit(f);page.get_by_text('Client added: Sample client').wait_for()
  nav('dashboard');page.locator('[data-act="new"][data-type="fare"]').click();f=form('entry');fill(f,'desc','Test trip');submit(f);page.get_by_text('Saved fare:',exact=False).wait_for()
@@ -128,7 +131,7 @@ with sync_playwright() as p:
  next_password='Another synthetic test passphrase 78!'
  wrong=('1' if recovery[0]=='0' else '0')+recovery[1:]
  def reset_form(code,confirm):
-  page.locator('details summary').click()
+  page.get_by_text('Forgot passphrase? Use recovery code',exact=True).click()
   f=form('recover-reset');fill(f,'code',code);fill(f,'pass',next_password);fill(f,'pass2',confirm);submit(f)
  reset_form(wrong,next_password)
  page.get_by_text('wrong recovery code',exact=True).wait_for()
@@ -146,6 +149,41 @@ with sync_playwright() as p:
  assert '60.00 AED' in page.locator('.statement-due').inner_text()
  assert encrypted_books()==before
 
+ # Start fresh without credentials, preserving the old vault's exact ciphertext.
+ # A second tab with the old DEK must be unable to write into the new vault.
+ stale=c.new_page();stale.on('pageerror',lambda e:errors.append(str(e)))
+ stale.goto(environ.get('AMC_SMOKE_URL','http://127.0.0.1:8765/'))
+ sf=stale.locator('form[data-form="unlock"]');sf.locator('[name="pass"]').fill(next_password);sf.locator('button.p').click();stale.locator('nav').wait_for()
+ page.locator('#lockBtn').click()
+ page.get_by_text('No recovery code? Start fresh',exact=True).click()
+ page.locator('[data-act="archive-vault"]').click()
+ page.get_by_text('Old vault encrypted and preserved.',exact=False).wait_for()
+ f=form('setup');fill(f,'setupCode','4321');fill(f,'pass',password);fill(f,'pass2',password);submit(f)
+ page.get_by_text('Enter the initial setup code 1234.',exact=True).wait_for()
+ f=form('setup');fill(f,'setupCode','1234');fill(f,'pass',password);fill(f,'pass2',password);submit(f)
+ page.locator('h2',has_text='Save your recovery code').wait_for()
+ form('ack').locator('input').check();submit(form('ack'));page.get_by_text('Vault created.',exact=False).wait_for()
+ nav('clients');assert 'Sample client' not in page.locator('#app').inner_text()
+ fresh=encrypted_books()
+ assert fresh!=before
+ stale.locator('nav [data-view="clients"]').click()
+ sf=stale.locator('form[data-form="client"]');sf.locator('[name="name"]').fill('Stale tab must not write');sf.locator('[name="fare"]').fill('100');sf.locator('button.p').click()
+ stale.get_by_text('The active vault changed in another tab. Reload before continuing.',exact=True).wait_for()
+ assert encrypted_books()==fresh
+ stale.close()
+ page.locator('#lockBtn').click()
+ f=form('unlock');fill(f,'pass','1234');submit(f);page.get_by_text('wrong passphrase',exact=True).wait_for()
+ page.get_by_text('Switch encrypted vaults',exact=True).click()
+ page.locator('[data-act="switch-archive"]').click();page.get_by_text('Archived vault selected.',exact=False).wait_for()
+ assert encrypted_books()==before
+ f=form('unlock');fill(f,'pass',next_password);submit(f);page.locator('nav').wait_for()
+ nav('clients');page.locator('[data-act="client-statement"]').first.click()
+ assert '60.00 AED' in page.locator('.statement-due').inner_text()
+ page.locator('#lockBtn').click();page.get_by_text('Switch encrypted vaults',exact=True).click()
+ page.locator('[data-act="switch-archive"]').click();page.get_by_text('Archived vault selected.',exact=False).wait_for()
+ assert encrypted_books()==fresh
+ f=form('unlock');fill(f,'pass',password);submit(f);page.locator('nav').wait_for()
+ print('PASS: Initial 1234 setup code, private recovery-code download, preserved encrypted vault and round-trip switching, default code cannot unlock.')
  print('PASS: Recovery reset, encrypted books unchanged, incorrect recovery rejected, old passphrase rejected, new passphrase accepted.')
  print('PASS: Setup, lock/unlock, clients, fare/payment, fleet driver/vehicle/revenue, daily/weekly/monthly calendar navigation, A4 preview, PDF/Word/Excel exports, offline PDF/Word, signature, backup/restore, rollback, offline reload, mobile width.')
  print('Page errors:',errors)

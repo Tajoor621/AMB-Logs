@@ -2,6 +2,13 @@
 
 All notable changes to AMC-Logs are recorded here.
 
+## 1.9.2 — Safer fresh start
+
+- Use public initial setup code 1234 for new vault setup, followed by a private passphrase.
+- Preserve a locked vault in a separate encrypted slot before starting fresh; switch between the two slots without deleting books.
+- Download the automatically generated recovery code at setup or after rotation.
+- Reject stale writes from tabs with an inactive vault. Email reset remains unavailable without secure backend configuration.
+
 ## 1.9.1 — Safe passphrase recovery
 
 - Reset a forgotten passphrase directly from the lock screen using the previously saved recovery code.

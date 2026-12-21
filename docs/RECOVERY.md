@@ -26,7 +26,18 @@ Do this on the device that holds the vault. Nothing here is sent to a server.
 
 ## You have neither the passphrase, the recovery code, nor a backup
 
-The books cannot be opened without a valid credential. Check your password manager and stored recovery-code copies. If you need to start again, use a separate browser profile and preserve the original device data in case you later find the credential. Do not uninstall, clear site data, or erase the original vault. If another device still has the vault unlocked, export an encrypted backup from it.
+The books cannot be opened without a valid credential. Check your password manager and stored recovery-code copies. If you need to start again:
+
+1. Open the lock screen and select **No recovery code? Start fresh**.
+2. Select **Preserve old vault and start fresh** and confirm. The original ciphertext, wrapped key and pre-restore copy remain in a separate encrypted slot on the same device.
+3. Enter the public initial setup code **1234**, choose your private passphrase and save the newly generated recovery code. The public code never decrypts a vault.
+4. If you later find the original credentials, lock and use **Switch encrypted vaults**. The app swaps the two slots without deleting either one. If no new vault has been created, **Return to archived vault** restores the old slot.
+
+Keep the original browser and device data. The archived slot is not an off-device backup. If another device still has the vault unlocked, export an encrypted backup from it.
+
+## Affiliated email and reset links
+
+This static GitHub Pages app has no mail or identity backend, and entering an email cannot verify ownership or recover an encryption key. A genuine online password reset would require a configured identity service, verified email account, secure access-controlled key recovery enrollment while the vault is unlocked, and delivery of expiring one-use reset links. Existing locked vaults cannot be enrolled without their original credentials. Do not put a universal decryption password or server secret in the public repository. Until such a service is provisioned, the generated recovery code is the offline recovery method.
 
 ## After any restore
 

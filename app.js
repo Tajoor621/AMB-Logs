@@ -216,23 +216,107 @@ async function kvGet(k) {
     q.onerror = () => rej(q.error);
   });
 }
-async function kvSet(k, v) {
+// Refuse writes from a tab that still holds a different vault's key.
+async function guardedWrite(k, v, remove = false) {
   const db = await idb();
+  const expected = record;
+  if (!expected) throw new Error('Unlock your vault first.');
   return new Promise((res, rej) => {
-    const t = db.transaction('kv', 'readwrite');
-    t.objectStore('kv').put(v, k);
-    t.oncomplete = () => res();
-    t.onerror = () => rej(t.error);
+    const tx = db.transaction('kv', 'readwrite');
+    const store = tx.objectStore('kv');
+    const read = store.get('vault');
+    let conflict = false;
+    read.onsuccess = () => {
+      if (JSON.stringify(read.result) !== JSON.stringify(expected)) {
+        conflict = true;
+        tx.abort();
+      } else if (remove) store.delete(k);
+      else store.put(v, k);
+    };
+    tx.oncomplete = res;
+    tx.onabort = () =>
+      rej(
+        conflict
+          ? new Error('The active vault changed in another tab. Reload before continuing.')
+          : tx.error || new Error('Storage write failed.'),
+      );
   });
 }
+async function kvSet(k, v) {
+  return guardedWrite(k, v);
+}
 async function kvDel(k) {
+  return guardedWrite(k, undefined, true);
+}
+
+// Archive/switch never needs a DEK: it only moves opaque encrypted records.
+// A single archive slot prevents accidentally replacing an older locked vault.
+async function moveVault(switchArchive) {
+  if (S || pending) throw new Error('Lock the vault before switching.');
   const db = await idb();
-  return new Promise((res, rej) => {
-    const t = db.transaction('kv', 'readwrite');
-    t.objectStore('kv').delete(k);
-    t.oncomplete = () => res();
-    t.onerror = () => rej(t.error);
+  const expected = record;
+  const next = await new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', 'readwrite');
+    const store = tx.objectStore('kv');
+    const vault = store.get('vault');
+    const data = store.get('data');
+    const preRestore = store.get('pre-restore');
+    const archive = store.get('locked-archive');
+    let error;
+    let result;
+    const abort = (message) => {
+      error = new Error(message);
+      tx.abort();
+    };
+    archive.onsuccess = () => {
+      if (JSON.stringify(vault.result || null) !== JSON.stringify(expected)) {
+        abort('The active vault changed in another tab. Reload before continuing.');
+        return;
+      }
+      const old = archive.result;
+      if (switchArchive ? !old?.record : old || !vault.result) {
+        abort(
+          switchArchive
+            ? 'No archived vault is available.'
+            : 'An archive already exists or there is no active vault.',
+        );
+        return;
+      }
+      if (!vault.result && (data.result || preRestore.result)) {
+        abort('Unexpected encrypted data is present. Nothing was changed.');
+        return;
+      }
+      const active = vault.result
+        ? { record: vault.result, data: data.result, preRestore: preRestore.result }
+        : null;
+      const replacement = switchArchive ? old : null;
+      if (active) store.put(active, 'locked-archive');
+      else store.delete('locked-archive');
+      for (const [key, value] of [
+        ['vault', replacement?.record],
+        ['data', replacement?.data],
+        ['pre-restore', replacement?.preRestore],
+      ]) {
+        if (value === undefined) store.delete(key);
+        else store.put(value, key);
+      }
+      result = { record: replacement?.record || null, archiveAvailable: !!active };
+    };
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () =>
+      reject(error || tx.error || new Error('Vault switch failed. Nothing was changed.'));
   });
+  wipeSecrets();
+  record = next.record;
+  archiveAvailable = next.archiveAvailable;
+  brokenVault = false;
+  hasPreRestore = false;
+  savedSnap = null;
+  ok(
+    switchArchive
+      ? 'Archived vault selected. Use its original credentials to unlock.'
+      : 'Old vault encrypted and preserved. You may now create a new vault.',
+  );
 }
 async function sealJSON(obj) {
   const k = await subtle.importKey('raw', dek, 'AES-GCM', false, ['encrypt']);
@@ -352,6 +436,7 @@ const save = async ({ repair = false, initialRecord = null } = {}) => {
 
 // ===== App state =====
 let storageError = '';
+let archiveAvailable = false;
 let record = null,
   dek = null,
   S = null,
@@ -983,6 +1068,10 @@ function render() {
 
 // ===== View wiring =====
 const ui = {
+  get archiveAvailable() {
+    return archiveAvailable;
+  },
+  moveVault,
   get record() {
     return record;
   },
@@ -1358,6 +1447,7 @@ document.addEventListener('visibilitychange', () => {
 // ===== Boot =====
 try {
   record = (await kvGet('vault')) || null;
+  archiveAvailable = !!(await kvGet('locked-archive'));
 } catch (err) {
   record = null;
   storageError = err.message || 'This browser blocked local storage.';

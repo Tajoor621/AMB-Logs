@@ -4,11 +4,16 @@ export function bind(value) {
   ui = value;
 }
 
+function freshStartPanel() {
+  if (ui.archiveAvailable)
+    return '<details class="spaced"><summary>Switch encrypted vaults</summary><p>Both vaults remain encrypted. Switching does not reset either passphrase.</p><button type="button" data-act="switch-archive">Switch to archived vault</button></details>';
+  return '<details class="spaced"><summary>No recovery code? Start fresh</summary><p>Keep your old encrypted records on this device and create a separate, empty vault. You can return to the old vault if you remember its credentials. This does not unlock or recover those records.</p><button type="button" data-act="archive-vault">Preserve old vault and start fresh</button></details>';
+}
+
 export function brokenView() {
   const { brandLockup } = ui;
   return `<div class="wrap card">${brandLockup}<h2>Books missing</h2>
-<p>The vault on this device has no encrypted books, so it cannot be opened.</p>
-<button class="d" data-act="erase-vault">Erase this device and start again</button></div>`;
+<p>The vault on this device has no encrypted books, so it cannot be opened.</p>${freshStartPanel()}</div>`;
 }
 
 export function lockView() {
@@ -23,29 +28,29 @@ export function lockView() {
 <label>Confirm new passphrase<input name="pass2" type="password" autocomplete="new-password" minlength="12" required></label>
 <button class="p">Reset passphrase</button></form>
 <form data-form="recover"><label>Recovery code (unlock only)<input name="code" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required></label><button>Unlock with recovery code</button></form>
-<p class="muted">Without your passphrase or recovery code, a saved encrypted backup and its backup passphrase are required to restore records. Do not clear this site's data.</p></details></div>`;
+<p class="muted">Without your passphrase or recovery code, a saved encrypted backup and its backup passphrase are required to restore records. Do not clear this site's data.</p></details>
+${freshStartPanel()}</div>`;
 }
 
 export const handlers = {
   actions: {
-    'erase-vault': async () => {
+    'archive-vault': async () => {
       if (
         !confirm(
-          'Erase the vault on this device? The encrypted books on this device will be removed.',
+          'Preserve the current encrypted vault and create a separate empty vault? You will still need the original passphrase or recovery code to open the archived vault.',
         )
       )
         return;
-      ui.wipeSecrets();
-      await ui.kvDel('vault');
-      await ui.kvDel('data');
-      await ui.kvDel('pre-restore');
-      ui.record = null;
-      ui.dek = null;
-      ui.S = null;
-      ui.brokenVault = false;
-      ui.hasPreRestore = false;
-      ui.pending = null;
-      ui.ok('This device is clear. Create a new vault.');
+      await ui.moveVault(false);
+    },
+    'switch-archive': async () => {
+      if (
+        !confirm(
+          'Switch to the archived encrypted vault? Your current vault, if any, will be kept separately.',
+        )
+      )
+        return;
+      await ui.moveVault(true);
     },
   },
   forms: {
