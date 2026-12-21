@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: passphrase policy stays on the device, with no network check.
+// AMC-Logs logo is integrated here: passphrase policy stays on the device, with no network check.
 
 export const MIN_PASSPHRASE_LENGTH = 12;
 
@@ -15,6 +15,8 @@ const COMMON = [
   'ast-logs',
   'amblogs',
   'amb-logs',
+  'amclogs',
+  'amc-logs',
 ];
 
 export function passphraseStrength(passphrase) {

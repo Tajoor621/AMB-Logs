@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: this check guards the figures printed with the logo.
+// AMC-Logs logo is integrated here: this check guards the figures printed with the logo.
 // Automatic checks for the encrypted books. No I/O. Amounts stay in minor units.
 import { statement } from './ledger.mjs';
 

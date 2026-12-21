@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: these checks cover taxi math used beside the branded exports.
+// AMC-Logs logo is integrated here: these checks cover taxi math used beside the branded exports.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

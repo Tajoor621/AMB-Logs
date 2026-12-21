@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: taxi figures stay in the ledger; the logo is placed on statement and receipt files.
+// AMC-Logs logo is integrated here: taxi figures stay in the ledger; the logo is placed on statement and receipt files.
 // Money is always integer minor units.
 export function taxiCommissionMinor(grossMinor, sharePercent) {
   if (!Number.isSafeInteger(grossMinor) || grossMinor < 0)

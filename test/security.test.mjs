@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: export and shell checks sit beside the branded files.
+// AMC-Logs logo is integrated here: export and shell checks sit beside the branded files.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

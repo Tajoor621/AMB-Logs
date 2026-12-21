@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: statement totals this module produces are printed with the logo on A4 paper and Excel sheets.
+// AMC-Logs logo is integrated here: statement totals this module produces are printed with the logo on A4 paper and Excel sheets.
 // All amounts are integer minor units (for example, cents).
 // Pure functions: no I/O, no globals. Entries are plain objects. The shapes are described in docs/ARCHITECTURE.md.
 

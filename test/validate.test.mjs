@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: these checks guard the figures printed with the logo.
+// AMC-Logs logo is integrated here: these checks guard the figures printed with the logo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateBooks } from '../src/domain/validate.mjs';

@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: these fixtures are the on-disk vault and backup formats.
+// AMC-Logs logo is integrated here: these fixtures are the on-disk vault and backup formats.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

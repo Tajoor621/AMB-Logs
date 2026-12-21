@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: the generated list is what the offline shell caches, including the logo.
+// AMC-Logs logo is integrated here: the generated list is what the offline shell caches, including the logo.
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -48,7 +48,7 @@ function walk(start, seen = new Set()) {
 
 export function buildManifest() {
   const seen = new Set();
-  for (const start of ['app.js', 'index.html', 'sw.js', 'manifest.webmanifest', 'lockup.jpg']) {
+  for (const start of ['app.js', 'index.html', 'sw.js', 'manifest.webmanifest', 'lockup.webp']) {
     walk(join(root, start), seen);
   }
   const files = [...seen]
@@ -66,14 +66,14 @@ export function buildManifest() {
   }
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   return {
-    cache: `amb-logs-${pkg.version}-${hash.digest('hex').slice(0, 12)}`,
+    cache: `amc-logs-${pkg.version}-${hash.digest('hex').slice(0, 12)}`,
     assets,
   };
 }
 
 if (process.argv[1] && process.argv[1].endsWith('build-manifest.mjs')) {
   const manifest = buildManifest();
-  writeFileSync(join(root, 'sw-version.js'), `self.AMB_CACHE_VERSION = '${manifest.cache}';\n`);
+  writeFileSync(join(root, 'sw-version.js'), `self.AMC_CACHE_VERSION = '${manifest.cache}';\n`);
   writeFileSync(join(root, 'sw-assets.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`${manifest.cache} (${manifest.assets.length} files)`);
 }

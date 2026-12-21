@@ -1,6 +1,6 @@
 # Threat model
 
-AMB Logs is a static page. The books never leave the device except as a file the operator downloads. There is no account server.
+AMC-Logs is a static page. The books never leave the device except as a file the operator downloads. There is no account server.
 
 | Asset                           | Where it lives                                                                     |
 | ------------------------------- | ---------------------------------------------------------------------------------- |
@@ -12,7 +12,7 @@ AMB Logs is a static page. The books never leave the device except as a file the
 ## What this build resists
 
 - Someone with the locked device, but not the passphrase or recovery code, gets ciphertext. PBKDF2-SHA256 uses at least 600,000 iterations. A weaker record is refused.
-- A backup file that is not an AMB Logs file, or that uses a weaker header, is refused before decryption. The header is authenticated with the ciphertext.
+- A backup file that is not an AMC-Logs file, or that uses a weaker header, is refused before decryption. The header is authenticated with the ciphertext.
 - A changed statement, receipt, or audit block fails verification. The audit chain stays inside the vault.
 - Spreadsheet cells that could be formulas are prefixed. Numbers stay numeric.
 - The page has no inline script. The content policy allows scripts only from the same origin.

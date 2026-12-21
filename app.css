@@ -1,23 +1,23 @@
 :root {
-  --bg: #f3f5f8;
-  --fg: #18202b;
-  --mut: #526072;
-  --label: #243140;
+  --bg: #f5f3ef;
+  --fg: #211c15;
+  --mut: #615b52;
+  --label: #332c24;
   --card: #fff;
-  --bd: #dbe2ea;
-  --acc: #233b51;
+  --bd: #e2ded5;
+  --acc: #765516;
   --bad: #b91c1c;
   --ok: #15803d;
   --shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1115;
+    --bg: #100f0e;
     --fg: #e8eaed;
     --mut: #c5ced8;
     --label: #e8eaed;
-    --card: #171a21;
-    --bd: #2a2f3a;
+    --card: #201e1b;
+    --bd: #37312a;
     --acc: #e6c981;
     --bad: #f87171;
     --ok: #4ade80;
@@ -215,7 +215,7 @@ td {
 .hero {
   padding: 22px;
   border-radius: 16px;
-  background: linear-gradient(125deg, #15243b, #2e4b61);
+  background: linear-gradient(125deg, #15120d, #453317);
   color: white;
   margin-bottom: 16px;
 }
@@ -396,11 +396,11 @@ label.narrow {
   display: flex;
   gap: 8px;
   padding: 10px;
-  background: #15243b;
+  background: #15120d;
 }
 #paper-view .bar button {
   background: #fff;
-  color: #15243b;
+  color: #15120d;
   border: 0;
   border-radius: 8px;
   padding: 8px 12px;
@@ -428,7 +428,7 @@ label.narrow {
 }
 @media (prefers-color-scheme: dark) {
   button.p {
-    color: #15243b;
+    color: #15120d;
   }
 }
 :focus-visible {

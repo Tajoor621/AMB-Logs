@@ -1,6 +1,12 @@
 # Changelog
 
-All notable changes to AMB Logs are recorded here.
+All notable changes to AMC-Logs are recorded here.
+
+## 1.8.0 — AMC-Logs (Ali Mubarik Chauffeur Logs)
+
+- Replaced the former AMB artwork with the supplied gold-on-black chauffeur identity, including the original reference, square app icons, favicon, document artwork and installation screenshots.
+- Renamed active display, package, deployment, statement-number, audit-download and backup filename references to AMC-Logs.
+- Retained the original encrypted vault, recovery and signature identifiers and compatibility with both .amblogs and .astlogs backups.
 
 ## 1.7.0 — AMB Logs (Ali Mubarak Chauffeurs Logs)
 

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Ali Mubarak Chauffeurs Logs",
-  "short_name": "AMB Logs",
+  "name": "AMC-Logs \u2014 Ali Mubarik Chauffeur Logs",
+  "short_name": "AMC-Logs",
   "description": "Private encrypted chauffeur fleet and accounting ledger, with client statements, receipts, and offline access.",
   "lang": "en",
   "dir": "ltr",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "window-controls-overlay", "tabbed"],
   "orientation": "any",
-  "background_color": "#f3f5f8",
-  "theme_color": "#15243b",
+  "background_color": "#f5f3ef",
+  "theme_color": "#15120d",
   "categories": ["finance", "business"],
   "icons": [
     {
@@ -117,14 +117,14 @@
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "AMB Logs client statement"
+      "label": "AMC-Logs client statement"
     },
     {
       "src": "./screenshots/narrow.png",
       "sizes": "720x1280",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "AMB Logs client statement on mobile"
+      "label": "AMC-Logs client statement on mobile"
     }
   ]
 }

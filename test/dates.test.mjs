@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: the date on a branded statement is the local business day.
+// AMC-Logs logo is integrated here: the date on a branded statement is the local business day.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { localDate } from '../src/domain/dates.mjs';

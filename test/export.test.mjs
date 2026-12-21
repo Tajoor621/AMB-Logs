@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: these checks require the mark on A4 paper and Excel sheets.
+// AMC-Logs logo is integrated here: these checks require the mark on A4 paper and Excel sheets.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -10,7 +10,7 @@ import { a4Document, excelWorkbook, cashbookFrom, LOGO_SVG } from '../src/export
 
 const logo = new Uint8Array(await readFile(new URL('../logo.jpg', import.meta.url)));
 
-test('A4 statement is clean paper and carries the AMB Logs logo', () => {
+test('A4 statement is clean paper and carries the AMC-Logs logo', () => {
   const html = a4Document({
     heading: 'Client statement',
     docNo: 'AST-2026-000001',
@@ -33,14 +33,14 @@ test('A4 statement is clean paper and carries the AMB Logs logo', () => {
     footer: 'This statement reflects direct fares only.',
   });
   assert.match(html, /size:\s*A4/);
-  assert.match(html, /AMB Logs logo/);
+  assert.match(html, /AMC-Logs logo/);
   assert.match(html, /Noor Fleet/);
   assert.match(html, /AST-2026-000001/);
   assert.match(html, /120\.50 AED/);
   assert.match(html, /−40\.00 AED/);
   assert.equal(html.includes('<nav'), false);
   assert.equal(html.includes('data-act'), false);
-  assert.match(LOGO_SVG, /AMB Logs logo/);
+  assert.match(LOGO_SVG, /AMC-Logs logo/);
   const hostile = a4Document({
     heading: 'Client statement',
     business: '<script>alert(1)</script>',
@@ -75,13 +75,13 @@ test('A4 receipts are one clean slip per payment', () => {
   assert.match(html, /class="slip"/);
 });
 
-test('Excel sheet embeds the AMB Logs logo and keeps amounts numeric', () => {
+test('Excel sheet embeds the AMC-Logs logo and keeps amounts numeric', () => {
   const bytes = excelWorkbook(
     [
       {
         name: 'Statement',
         rows: [
-          [{ v: 'AMB Logs', header: true }],
+          [{ v: 'AMC-Logs', header: true }],
           ['Client', 'Amina'],
           ['Date', 'Item', 'Note', 'Amount'],
           ['2026-01-04', 'Fare', '=cmd', 120.5],
@@ -105,13 +105,13 @@ test('Excel sheet embeds the AMB Logs logo and keeps amounts numeric', () => {
   const sheet = execFileSync('unzip', ['-p', file, 'xl/worksheets/sheet1.xml'], {
     encoding: 'utf8',
   });
-  assert.match(sheet, /AMB Logs/);
+  assert.match(sheet, /AMC-Logs/);
   assert.match(sheet, /<v>120\.5<\/v>/);
   assert.ok(sheet.includes('&' + '#39;=cmd'));
   const drawing = execFileSync('unzip', ['-p', file, 'xl/drawings/drawing1.xml'], {
     encoding: 'utf8',
   });
-  assert.match(drawing, /AMB Logs logo/);
+  assert.match(drawing, /AMC-Logs logo/);
   execFileSync('unzip', ['-t', file], { encoding: 'utf8' });
 });
 
@@ -179,7 +179,7 @@ test('cash book statement is the A4 paper layout and paints cash out pink', () =
   assert.match(html, /Thanks for your business/);
   assert.match(html, /Home - Office - Home/);
   assert.match(html, /f4b6c8/i);
-  assert.match(html, /AMB Logs logo/);
+  assert.match(html, /AMC-Logs logo/);
   assert.match(html, /120\.00/);
   assert.match(html, /-120\.00/);
   assert.match(html, /size:\s*A4/);
@@ -227,7 +227,7 @@ test('the app offers A4 paper, Excel, and share for statements and receipts', as
   assert.match(html, /paper:\s*async/);
   assert.match(html, /sheet:\s*async/);
   assert.match(html, /share:\s*async/);
-  assert.match(html, /AMB Logs logo/);
+  assert.match(html, /AMC-Logs logo/);
   assert.match(html, /kind:\s*'cashbook'/);
   assert.match(html, /Thanks for your business/);
 });

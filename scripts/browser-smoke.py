@@ -7,7 +7,7 @@ with sync_playwright() as p:
  page=c.new_page(); errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('dialog',lambda d:d.accept())
- page.goto(environ.get('AMB_SMOKE_URL','http://127.0.0.1:8765/'))
+ page.goto(environ.get('AMC_SMOKE_URL','http://127.0.0.1:8765/'))
  def form(n):return page.locator(f'form[data-form="{n}"]')
  def fill(f,n,x):f.locator(f'[name="{n}"]').fill(x)
  def submit(f):f.locator('button.p').first.click()
@@ -26,13 +26,13 @@ with sync_playwright() as p:
  nav('reports'); page.locator('.cashbook').wait_for();assert '60.00' in page.locator('.cashbook').inner_text()
  page.locator('[data-act="paper"][data-doc="statement"]').click();page.locator('#paper-frame').wait_for();page.frame_locator('#paper-frame').locator('body').wait_for();assert 'Sample client'.upper() in page.frame_locator('#paper-frame').locator('body').inner_text().upper()
  with page.expect_download() as d: page.locator('#paper-save').click()
- html=Path('/tmp/amb-smoke-statement.html');d.value.save_as(html);page.locator('#paper-close').click()
+ html=Path('/tmp/amc-smoke-statement.html');d.value.save_as(html);page.locator('#paper-close').click()
  with page.expect_download() as d:page.locator('[data-act="sheet"][data-doc="statement"]').click()
- d.value.save_as('/tmp/amb-smoke-statement.xlsx')
+ d.value.save_as('/tmp/amc-smoke-statement.xlsx')
  nav('settings');f=form('verify');f.locator('input[type=file]').set_input_files(str(html));submit(f);page.get_by_text('Verified.',exact=False).first.wait_for()
  f=form('backup');fill(f,'pass',password)
  with page.expect_download() as d:submit(f)
- assert d.value.suggested_filename.endswith('.amblogs');d.value.save_as('/tmp/amb-smoke-backup.amblogs')
+ assert d.value.suggested_filename.endswith('.amclogs');d.value.save_as('/tmp/amc-smoke-backup.amclogs')
  page.locator('#lockBtn').click();f=form('unlock');fill(f,'pass',password);submit(f);page.locator('nav').wait_for()
  # Service worker first activation + actual offline reload.
  page.evaluate("navigator.serviceWorker.ready");page.wait_for_function('!!navigator.serviceWorker.controller')
@@ -40,16 +40,23 @@ with sync_playwright() as p:
  nav('reports');assert 'Sample client'.upper() in page.locator('.cashbook').inner_text().upper()
  c.set_offline(False)
  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
- if environ.get('AMB_SCREENSHOTS'):
+ if environ.get('AMC_SCREENSHOTS'):
   page.set_viewport_size({'width':720,'height':1280})
   page.screenshot(path='screenshots/narrow.png')
   page.set_viewport_size({'width':1280,'height':720})
   page.screenshot(path='screenshots/wide.png')
  # Verify an actual restore and pre-restore rollback using a synthetic backup.
- nav('settings');f=form('restore');f.locator('input[type=file]').set_input_files('/tmp/amb-smoke-backup.amblogs')
+ nav('settings');f=form('restore');f.locator('input[type=file]').set_input_files('/tmp/amc-smoke-backup.amclogs')
  fill(f,'pass',password);f.locator('input[type=checkbox]').check();submit(f)
  page.get_by_text('Backup restored.',exact=False).wait_for()
  page.locator('[data-act="revert-restore"]').click();page.get_by_text('The books from before the last restore are back.').wait_for()
+ # The rename must not prevent users from importing backups with earlier extensions.
+ for ext in ('amblogs','astlogs'):
+  legacy=Path('/tmp/amc-smoke-backup.'+ext);legacy.write_bytes(Path('/tmp/amc-smoke-backup.amclogs').read_bytes())
+  f=form('restore');f.locator('input[type=file]').set_input_files(str(legacy))
+  fill(f,'pass',password);f.locator('input[type=checkbox]').check();submit(f)
+  page.get_by_text('Backup restored.',exact=False).wait_for()
+  page.locator('[data-act="revert-restore"]').click();page.get_by_text('The books from before the last restore are back.').wait_for()
 
  print('PASS: Setup, lock/unlock, clients, fare/payment, fleet driver/vehicle/revenue, A4 preview, Excel, signature, backup/restore, rollback, offline reload, mobile width.')
  print('Page errors:',errors)

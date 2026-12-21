@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: backup files stay on this device, beside the logo.
+// AMC-Logs logo is integrated here: backup files stay on this device, beside the logo.
 let ui;
 export function bind(value) {
   ui = value;
@@ -6,10 +6,10 @@ export function bind(value) {
 
 export function backupPanel() {
   const { esc, hasPreRestore, newCodeText } = ui;
-  return `<div class="card"><h2>Encrypted backup</h2><p class="muted">Downloads an .amblogs file encrypted with your passphrase. Keep a copy somewhere other than this device.</p>
+  return `<div class="card"><h2>Encrypted backup</h2><p class="muted">Downloads an .amclogs file encrypted with your passphrase. Keep a copy somewhere other than this device.</p>
 <form data-form="backup"><label>Passphrase<input name="pass" type="password" required></label><button class="p">Download backup</button></form></div>
 <div class="card"><h2>Restore backup</h2><p class="muted">Replaces all current data. The current data is kept as a local pre-restore copy first.</p>
-<form data-form="restore"><label class="file">Backup file<input class="file" type="file" name="file" accept=".amblogs,.astlogs" required></label>
+<form data-form="restore"><label class="file">Backup file<input class="file" type="file" name="file" accept=".amclogs,.amblogs,.astlogs" required></label>
 <label>Passphrase used when the backup was made<input name="pass" type="password" required></label>
 <label class="check"><input type="checkbox" required> I understand current data will be replaced</label><button class="p">Restore</button></form>
 ${hasPreRestore ? '<p><button type="button" data-act="revert-restore">Put back the books from before the last restore</button></p>' : ''}</div>
@@ -45,14 +45,14 @@ export const handlers = {
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
       Object.assign(document.createElement('a'), {
         href: url,
-        download: `amb-logs-${ui.localDate()}.amblogs`,
+        download: `amc-logs-${ui.localDate()}.amclogs`,
       }).click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       ui.ok('Encrypted backup downloaded.');
     },
     restore: async function (_f, d) {
       const file = d.get('file');
-      if (!file || !file.size) throw new Error('Choose an .amblogs or legacy .astlogs file');
+      if (!file || !file.size) throw new Error('Choose an .amclogs, .amblogs or .astlogs file');
       let obj;
       try {
         obj = JSON.parse(
@@ -61,7 +61,7 @@ export const handlers = {
           ),
         );
       } catch (err) {
-        if (err && /backup|passphrase|AMB Logs|unsupported|KDF|corrupted/i.test(err.message || ''))
+        if (err && /backup|passphrase|AMC-Logs|unsupported|KDF|corrupted/i.test(err.message || ''))
           throw err;
         throw new Error('Backup content is not valid');
       }

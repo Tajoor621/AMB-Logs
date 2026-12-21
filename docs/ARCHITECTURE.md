@@ -1,6 +1,6 @@
 # Architecture
 
-AMB Logs is a static site. The books stay in this browser. There is no server and no account.
+AMC-Logs is a static site. The books stay in this browser. There is no server and no account.
 
 ## Modules
 

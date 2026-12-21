@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: these checks cover the views that show the logo.
+// AMC-Logs logo is integrated here: these checks cover the views that show the logo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
@@ -26,7 +26,7 @@ const S = {
 
 const ui = {
   S,
-  brandLockup: '<img alt="AMB Logs logo">',
+  brandLockup: '<img alt="AMC-Logs logo">',
   esc: (value) => String(value ?? ''),
   pending: { code: 'code-code' },
   draftType: 'fare',
@@ -90,7 +90,7 @@ test('each view module renders and exports a handler table', async () => {
       assert.equal(typeof html, 'string');
       assert.match(
         html,
-        /AMB Logs|form|card|Fleet|backup/i,
+        /AMC-Logs|form|card|Fleet|backup/i,
         `${file} ${name} rendered nothing useful`,
       );
       const outside = html.replace(/<label\b[^>]*>[\s\S]*?<\/label>/g, '');

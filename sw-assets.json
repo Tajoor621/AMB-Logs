@@ -1,5 +1,5 @@
 {
-  "cache": "amb-logs-1.7.0-9973e7e4a94b",
+  "cache": "amc-logs-1.8.0-65ee40d18e71",
   "assets": [
     "./app.css",
     "./app.js",
@@ -17,7 +17,7 @@
     "./icons/maskable-192.png",
     "./icons/maskable-512.png",
     "./index.html",
-    "./lockup.jpg",
+    "./lockup.webp",
     "./logo.jpg",
     "./logo.png",
     "./manifest.webmanifest",

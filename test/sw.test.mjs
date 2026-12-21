@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: these checks cover the cache rules for the offline shell.
+// AMC-Logs logo is integrated here: these checks cover the cache rules for the offline shell.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ test('only a complete same-origin 200 is stored', () => {
 });
 
 test('navigation and query strings share one shell entry', () => {
-  const scope = 'https://tajoor621.github.io/AMB-Logs/';
+  const scope = 'https://tajoor621.github.io/AMC-Logs/';
   assert.equal(cacheKey(`${scope}?view=reports`, { navigate: true, scope }), `${scope}index.html`);
   assert.equal(cacheKey(`${scope}taxi.mjs?v=2`, { navigate: false, scope }), `${scope}taxi.mjs`);
 });
@@ -66,7 +66,7 @@ test('the generated precache list covers the app modules and matches the committ
   for (const file of needed) {
     assert.ok(fresh.assets.includes(`./${file}`), `missing from the service worker cache: ${file}`);
   }
-  assert.match(fresh.cache, /^amb-logs-\d+\.\d+\.\d+-[a-f0-9]{12}$/);
+  assert.match(fresh.cache, /^amc-logs-\d+\.\d+\.\d+-[a-f0-9]{12}$/);
 });
 
 test('the generated worker release stamp equals the precache version', () => {

@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: this view is part of the shell that shows the logo.
+// AMC-Logs logo is integrated here: this view is part of the shell that shows the logo.
 let ui;
 export function bind(value) {
   ui = value;
@@ -45,7 +45,7 @@ export function reportsView() {
       summary: book.summary,
       thanks: 'Thanks for your business',
     })}
-  <p class="muted">Each fare is Cash Out and each payment is Cash In. The running balance is cash in minus cash out, so ${st.closing < 0 ? `this client has a credit of ${money(-st.closing, cur)}` : `this client owes ${money(st.closing, cur)}`} — the same figure as Clients. A4 and Excel use this book, carry the AMB Logs logo, and are digitally signed.</p>
+  <p class="muted">Each fare is Cash Out and each payment is Cash In. The running balance is cash in minus cash out, so ${st.closing < 0 ? `this client has a credit of ${money(-st.closing, cur)}` : `this client owes ${money(st.closing, cur)}`} — the same figure as Clients. A4 and Excel use this book, carry the AMC-Logs logo, and are digitally signed.</p>
   ${exportBar('statement')}`;
   }
   const receiptCount =
@@ -84,7 +84,7 @@ export function reportsView() {
 <label>Client<select id="stc" data-act="clientpick">${people.map((c) => `<option value="${c.id}" ${c.id === chosen?.id ? 'selected' : ''}>${esc(c.name)}${c.is_active ? '' : ' (inactive)'}</option>`).join('')}</select></label>
 ${chosen ? '' : '<p class="muted">Add a client to build a statement.</p>'}${stHTML}</div>
 <div class="card"><h2>Receipts</h2>
-<p class="muted">${chosen ? `${receiptCount} receipt${receiptCount === 1 ? '' : 's'} for ${esc(chosen.name)} from ${from} to ${to}.` : 'Add a client to issue receipts.'} Each file is either clean A4 paper or an Excel sheet, carries the AMB Logs logo, and is digitally signed.</p>
+<p class="muted">${chosen ? `${receiptCount} receipt${receiptCount === 1 ? '' : 's'} for ${esc(chosen.name)} from ${from} to ${to}.` : 'Add a client to issue receipts.'} Each file is either clean A4 paper or an Excel sheet, carries the AMC-Logs logo, and is digitally signed.</p>
 ${chosen ? exportBar('receipts') : ''}</div>
 <div class="card"><h2>Profit and loss</h2>${tbl([{ h: 'Item' }, { h: 'Amount', n: 1 }], plRows)}</div>
 <div class="card"><h2>Receivables aging (as of ${to})</h2>${people.length ? tbl([{ h: 'Client' }, ...BUCKETS.map((h) => ({ h, n: 1 })), { h: 'Total', n: 1 }], agRows) : '<p class="muted">No clients.</p>'}</div>`;
@@ -132,7 +132,7 @@ export const handlers = {
           await navigator.share({
             files: [shared],
             title: file.name,
-            text: `${ui.S.meta.business} · AMB Logs`,
+            text: `${ui.S.meta.business} · AMC-Logs`,
           });
           ui.ok(fmt === 'xlsx' ? 'Excel file shared.' : 'A4 paper shared.');
           return;

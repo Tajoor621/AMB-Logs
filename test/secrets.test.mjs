@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: the scan covers the repository that ships the logo.
+// AMC-Logs logo is integrated here: the scan covers the repository that ships the logo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scanText, scanTree } from '../scripts/secret-scan.mjs';

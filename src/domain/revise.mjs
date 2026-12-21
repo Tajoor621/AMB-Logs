@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: a correction stays in the ledger printed with the logo.
+// AMC-Logs logo is integrated here: a correction stays in the ledger printed with the logo.
 import { taxiCommissionMinor } from './taxi.mjs';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

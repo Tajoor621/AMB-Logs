@@ -1,17 +1,17 @@
-// AMB Logs: a release-specific shell, isolated by service worker scope.
+// AMC-Logs: a release-specific shell, isolated by service worker scope.
 importScripts('./src/sw-policy.js');
 importScripts('./sw-version.js');
 
 const scope = self.registration.scope;
-const scopePrefix = `amb-logs:${new URL(scope).pathname}:`;
-const cacheName = scopePrefix + self.AMB_CACHE_VERSION;
+const scopePrefix = `amc-logs:${new URL(scope).pathname}:`;
+const cacheName = scopePrefix + self.AMC_CACHE_VERSION;
 const manifestUrl = new URL('sw-assets.json', scope).href;
 
 async function precache() {
   const response = await fetch(manifestUrl, { cache: 'reload' });
   if (!shouldStore(response)) throw new Error('Missing cache manifest');
   const manifest = await response.json();
-  if (manifest.cache !== self.AMB_CACHE_VERSION || !Array.isArray(manifest.assets))
+  if (manifest.cache !== self.AMC_CACHE_VERSION || !Array.isArray(manifest.assets))
     throw new Error('Release manifest mismatch; retry the update');
   const cache = await caches.open(cacheName);
   try {

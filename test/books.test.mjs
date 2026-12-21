@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: these checks cover amounts and corrections behind the logo.
+// AMC-Logs logo is integrated here: these checks cover amounts and corrections behind the logo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toMinor } from '../src/domain/money.mjs';

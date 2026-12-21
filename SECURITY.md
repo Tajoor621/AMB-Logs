@@ -1,6 +1,6 @@
 # Security
 
-AMB Logs is a static, offline ledger. There is no server to send a report to.
+AMC-Logs is a static, offline ledger. There is no server to send a report to.
 
 ## Reporting a vulnerability
 

@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: these checks cover the signed audit chain behind the logo.
+// AMC-Logs logo is integrated here: these checks cover the signed audit chain behind the logo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -18,8 +18,8 @@ test('sha256 matches the known empty and abc digests', () => {
     sha256Hex('abc'),
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
   );
-  const oracle = createHash('sha256').update('AMB Logs audit').digest('hex');
-  assert.equal(sha256Hex('AMB Logs audit'), oracle);
+  const oracle = createHash('sha256').update('AMC-Logs audit').digest('hex');
+  assert.equal(sha256Hex('AMC-Logs audit'), oracle);
 });
 
 const books = () => ({
@@ -116,7 +116,7 @@ test('an empty chain is a warning, and the export hides the private key', async 
   assert.ok(report.warnings.some((warning) => warning.code === 'chain-new'));
   data.signing = await createSigningKey();
   const exported = auditExport(data);
-  assert.equal(exported.kind, 'amb-logs-audit');
+  assert.equal(exported.kind, 'amc-logs-audit');
   assert.equal(JSON.stringify(exported).includes(data.signing.privateJwk.d), false);
 });
 

@@ -1,5 +1,5 @@
-# AMB Logs logo is integrated here: these checks cover the app that prints the logo on A4 paper and Excel sheets.
-name: AMB Logs checks
+# AMC-Logs logo is integrated here: these checks cover the app that prints the logo on A4 paper and Excel sheets.
+name: AMC-Logs checks
 on:
   push:
   pull_request:

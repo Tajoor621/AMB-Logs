@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: signed A4 paper and Excel files still carry the logo.
+// AMC-Logs logo is integrated here: signed A4 paper and Excel files still carry the logo.
 // ECDSA P-256 over a canonical JSON payload. The private key never leaves the encrypted books.
 
 const text = new TextEncoder();
@@ -118,7 +118,7 @@ export function sealJson(block) {
 
 export async function verifyBlock(block, expectedFingerprint) {
   if (!block || block.v !== 1 || !block.payload || !block.signature || !block.publicJwk) {
-    return { ok: false, message: 'This file has no AMB Logs signature.' };
+    return { ok: false, message: 'This file has no AMC-Logs signature.' };
   }
   const fp = await fingerprint(block.publicJwk);
   if (fp !== block.fingerprint) return { ok: false, message: 'The signature block was altered.' };
@@ -206,11 +206,11 @@ export function readSignedBytes(bytes) {
       file.name.startsWith('xl/worksheets/') ? xmlTexts(new TextDecoder().decode(file.data)) : [],
     );
     const hit = texts.find((t) => t.startsWith('ASTSIG1:'));
-    if (!hit) throw new Error('This file has no AMB Logs signature.');
+    if (!hit) throw new Error('This file has no AMC-Logs signature.');
     return parseSeal(hit.slice('ASTSIG1:'.length));
   }
   const html = new TextDecoder().decode(data);
   const m = html.match(/id="ast-signature">([\s\S]*?)<\/script>/);
-  if (!m) throw new Error('This file has no AMB Logs signature.');
+  if (!m) throw new Error('This file has no AMC-Logs signature.');
   return parseSeal(m[1]);
 }

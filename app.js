@@ -75,7 +75,7 @@ import {
   handlers as settingsHandlers,
 } from './src/ui/settings.mjs';
 import { bind as bindBackups, handlers as backupHandlers } from './src/ui/backups.mjs';
-// AMB Logs logo is integrated in this module: header, letterhead, A4 paper, and Excel sheets.
+// AMC-Logs logo is integrated in this module: header, letterhead, A4 paper, and Excel sheets.
 // ===== Helpers =====
 const $ = (s) => document.querySelector(s);
 const enc = new TextEncoder(),
@@ -433,7 +433,7 @@ function auditList() {
     return '<p class="ok">Automatic data check passed. Balances, fares, payments, and taxi shares agree.</p>';
   return `<ul>${items.map((i) => `<li class="${i.level === 'error' ? 'err' : ''}">${esc(i.message)}</li>`).join('')}</ul>`;
 }
-const brandLockup = `<img class="lockup" src="./lockup.jpg" alt="AMB Logs logo">`;
+const brandLockup = `<img class="lockup" src="./lockup.webp" alt="AMC-Logs logo">`;
 
 async function ensureLogo() {
   if (logoHref || logoBytes) return;
@@ -452,10 +452,10 @@ async function ensureLogo() {
   }
 }
 const fileSafe = (s) =>
-  String(s || 'amb-logs')
+  String(s || 'amc-logs')
     .replace(/[^\w.-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 80) || 'amb-logs';
+    .slice(0, 80) || 'amc-logs';
 function reportBounds() {
   const t = localDate();
   const dates = (S?.entries || [])
@@ -476,7 +476,7 @@ async function stampedStatement() {
   const preview = liveStatement('');
   S.seq = (S.seq || 0) + 1;
   const { to } = reportBounds();
-  const number = `AMB-${to.slice(0, 4)}-${String(S.seq).padStart(6, '0')}`;
+  const number = `AMC-${to.slice(0, 4)}-${String(S.seq).padStart(6, '0')}`;
   await save();
   return { ...preview, number };
 }
@@ -590,7 +590,7 @@ function receiptsBook() {
         name: 'Receipts',
         rows: [
           [
-            { v: 'AMB Logs', header: true },
+            { v: 'AMC-Logs', header: true },
             { v: 'Receipts', header: true },
           ],
           ['Business', S.meta.business],
@@ -626,7 +626,7 @@ function showPaper(html, name) {
   <button type="button" id="paper-print">Print</button>
   <button type="button" id="paper-save">Download</button>
   <button type="button" id="paper-close" class="ghost">Close</button>
-</div><iframe id="paper-frame" title="AMB Logs paper"></iframe>`;
+</div><iframe id="paper-frame" title="AMC-Logs paper"></iframe>`;
   document.body.appendChild(wrap);
   const frame = wrap.querySelector('#paper-frame');
   frame.src = url;
@@ -706,7 +706,7 @@ async function brandedFile(doc, fmt) {
   if (doc !== 'statement' && doc !== 'receipts') throw new Error('Unknown export');
   await ensureLogo();
   if (!logoBytes || !logoHref)
-    throw new Error('The AMB Logs logo could not load. Reload the app before exporting.');
+    throw new Error('The AMC-Logs logo could not load. Reload the app before exporting.');
   if (!audit.ok) throw new Error('Resolve data check errors before exporting official documents.');
   await ensureSigningKey();
   if (doc === 'statement') lastSt = await stampedStatement();

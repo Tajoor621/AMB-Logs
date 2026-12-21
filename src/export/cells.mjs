@@ -1,4 +1,4 @@
-// AMB Logs logo is integrated here: spreadsheet cells written beside the logo are neutralized first.
+// AMC-Logs logo is integrated here: spreadsheet cells written beside the logo are neutralized first.
 
 export function neutralizeCell(value) {
   if (typeof value === 'number') {

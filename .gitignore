@@ -8,3 +8,4 @@ test-results/
 scripts/.inline-check.mjs
 .inline-check.mjs
 *.amblogs
+*.amclogs
