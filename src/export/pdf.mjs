@@ -118,6 +118,11 @@ export async function pdfStatement(doc, logoHref) {
   const logo = new Image();
   logo.src = logoHref;
   await logo.decode();
+  const watermark = doc.watermarkHref ? new Image() : null;
+  if (watermark) {
+    watermark.src = doc.watermarkHref;
+    await watermark.decode();
+  }
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(W * SCALE);
   canvas.height = Math.round(H * SCALE);
@@ -145,6 +150,7 @@ export async function pdfStatement(doc, logoHref) {
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, W, H);
+    if (watermark) ctx.drawImage(watermark, (W - 418) / 2, (H - 418) / 2, 418, 418);
     ctx.drawImage(logo, M, M, 58, 58);
     text(doc.business, M + 70, M, W - M * 2 - 70, 13, true);
     text('Client statement', M + 70, M + 21, W - M * 2 - 70, 20, true);
@@ -163,7 +169,7 @@ export async function pdfStatement(doc, logoHref) {
     ctx.fillRect(M, y, W - M * 2, 1.8);
     y += 11;
     if (table) {
-      const labels = ['Date', 'Notes', 'Cash In', 'Cash Out', 'Balance'];
+      const labels = ['Date', 'Route / time / notes', 'Cash In', 'Cash Out', 'Balance'];
       ctx.fillStyle = '#e9e2d4';
       ctx.fillRect(M, y, W - 2 * M, 24);
       let x = M;

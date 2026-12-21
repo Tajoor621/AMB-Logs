@@ -203,12 +203,12 @@ export function readSignedBytes(bytes) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (data.length >= 2 && data[0] === 0x50 && data[1] === 0x4b) {
     const files = unzipStored(data);
-    const wordSeal = files.find((file) => file.name === 'customXml/item1.xml');
-    if (wordSeal) {
+    const officeSeal = files.find((file) => file.name === 'customXml/item1.xml');
+    if (officeSeal) {
       const match = new TextDecoder()
-        .decode(wordSeal.data)
+        .decode(officeSeal.data)
         .match(/<amc:seal\s[^>]*>([\s\S]*?)<\/amc:seal>/);
-      if (!match) throw new Error('The Word signature block is unreadable.');
+      if (!match) throw new Error('The Office signature block is unreadable.');
       return parseSeal(unescapeXml(match[1]));
     }
     const texts = files.flatMap((file) =>

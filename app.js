@@ -26,6 +26,8 @@ import {
 } from './src/domain/audit.mjs';
 import { toMinor, minorText } from './src/domain/money.mjs';
 import { localDate, calendarDate, calendarPeriod } from './src/domain/dates.mjs';
+import { lastClientRoute } from './src/domain/trips.mjs';
+import { updateLastRoute } from './src/ui/trip-fields.mjs';
 import { pdfStatement } from './src/export/pdf.mjs';
 import { wordStatement } from './src/export/word.mjs';
 import { reviseEntry } from './src/domain/revise.mjs';
@@ -459,7 +461,10 @@ let draftType = 'fare',
   taxiEdit = null,
   clientEdit = null;
 let logoBytes = null,
-  logoHref = '';
+  logoHref = '',
+  watermarkHref = '',
+  watermarkBytes = null,
+  watermarkTransparent = null;
 let audit = { ok: true, errors: [], warnings: [] };
 let booksSnap = null,
   savedSnap = null,
@@ -590,6 +595,41 @@ async function ensureLogo() {
     logoHref = '';
   }
 }
+// Recolor the exact app logo onto white paper, without a black rectangle.
+async function ensureWatermark() {
+  if (watermarkBytes && watermarkHref && watermarkTransparent) return;
+  const img = new Image();
+  img.src = logoHref;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Report watermark rendering is unavailable.');
+  ctx.drawImage(img, 0, 0);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const tint = [134, 101, 46];
+  const transparent = ctx.createImageData(canvas.width, canvas.height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const strength =
+      Math.max(0, (Math.max(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]) - 13) / 242) *
+      0.29;
+    for (let channel = 0; channel < 3; channel++) {
+      pixels.data[i + channel] = Math.round(255 - (255 - tint[channel]) * strength);
+      transparent.data[i + channel] = tint[channel];
+    }
+    transparent.data[i + 3] = Math.round(strength * 255);
+    pixels.data[i + 3] = 255;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  const paleJpeg = canvas.toDataURL('image/jpeg', 0.93);
+  watermarkBytes = Uint8Array.from(atob(paleJpeg.split(',')[1]), (char) => char.charCodeAt(0));
+  ctx.putImageData(transparent, 0, 0);
+  watermarkHref = canvas.toDataURL('image/png');
+  watermarkTransparent = Uint8Array.from(atob(watermarkHref.split(',')[1]), (char) =>
+    char.charCodeAt(0),
+  );
+}
 const fileSafe = (s) =>
   String(s || 'amc-logs')
     .replace(/[^\p{L}\p{N}_.-]+/gu, '-')
@@ -680,6 +720,7 @@ function statementData() {
     title: book.title,
     asOf: book.asOf,
     logoHref,
+    watermarkHref,
     currency: S.meta.currency,
     docNo: lastSt.number,
     rows: book.rows,
@@ -695,7 +736,7 @@ function statementPaper() {
 function statementBook() {
   if (!lastSt) throw new Error('Choose a client first');
   const book = cashbookFrom(lastSt);
-  const head = ['Date', 'Notes', 'Cash In', 'Cash Out', 'Balance'].map((h) => ({
+  const head = ['Date', 'Trip route / time / notes', 'Cash In', 'Cash Out', 'Balance'].map((h) => ({
     v: h,
     header: true,
   }));
@@ -709,25 +750,25 @@ function statementBook() {
           [],
           head,
           ...book.rows.map((r) => [
-            r.date,
-            r.notes,
+            { v: r.date, top: true },
+            { v: r.notes, wrap: true },
             r.cashIn == null ? '' : r.cashIn,
             r.cashOut == null ? '' : { v: r.cashOut, out: true },
             r.balance,
           ]),
           [],
           [{ v: 'Summary', header: true }],
-          ...book.summary,
+          ...book.summary.map(([label, value]) => [{ v: label, wrap: true }, value]),
           [],
           ['Thanks for your business'],
           [lastSt.number, S.meta.currency],
-          ...(fileSeal
-            ? [['Digital signature', fileSeal.fingerprint], ['ASTSIG1:' + fileSeal.json]]
-            : []),
+          ...(fileSeal ? [['Digital signature', fileSeal.fingerprint]] : []),
         ],
       },
     ],
     logoBytes,
+    watermarkTransparent,
+    fileSeal?.json,
   );
 }
 function receiptsPaper() {
@@ -740,6 +781,7 @@ function receiptsPaper() {
     business: S.meta.business,
     currency: S.meta.currency,
     logoHref,
+    watermarkHref,
     footer: `${S.meta.business} · ${from} to ${to}`,
     slips: list.map((e) => ({
       number: slipNo(e),
@@ -782,13 +824,13 @@ function receiptsBook() {
             e.description || '',
             e.amount_minor / 100,
           ]),
-          ...(fileSeal
-            ? [[], ['Digital signature', fileSeal.fingerprint], ['ASTSIG1:' + fileSeal.json]]
-            : []),
+          ...(fileSeal ? [[], ['Digital signature', fileSeal.fingerprint]] : []),
         ],
       },
     ],
     logoBytes,
+    watermarkTransparent,
+    fileSeal?.json,
   );
 }
 function showPaper(html, name) {
@@ -884,6 +926,7 @@ async function brandedFile(doc, fmt) {
   await ensureLogo();
   if (!logoBytes || !logoHref)
     throw new Error('The AMC-Logs logo could not load. Reload the app before exporting.');
+  await ensureWatermark();
   if (!audit.ok) throw new Error('Resolve data check errors before exporting official documents.');
   await ensureSigningKey();
   if (doc === 'statement') lastSt = await stampedStatement();
@@ -908,7 +951,7 @@ async function brandedFile(doc, fmt) {
       : {
           name: statementName + '.docx',
           type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          data: wordStatement(data, logoBytes),
+          data: wordStatement(data, logoBytes, watermarkBytes),
         };
   }
   if (doc === 'statement' && fmt === 'a4')
@@ -1355,7 +1398,8 @@ document.addEventListener('change', async (e) => {
   if (t.name === 'client' && t.form?.dataset.form === 'entry' && t.form.dataset.type === 'fare') {
     const fare = t.selectedOptions[0]?.dataset.fare;
     const amount = t.form.elements.amount;
-    if (amount && fare && Number(fare) > 0) amount.value = fare;
+    if (amount) amount.value = fare && Number(fare) > 0 ? fare : '';
+    updateLastRoute(t.form, lastClientRoute(S.entries, t.value), { clear: true });
   }
   if (!a) return;
   if (busy) return;
@@ -1407,6 +1451,17 @@ document.addEventListener('submit', async (e) => {
   } catch (err) {
     await restoreUndo();
     fail(err.message || 'Something went wrong.');
+    if (kind === 'entry' || kind === 'entry-edit') {
+      const restored = document.querySelector(`form[data-form="${kind}"]`);
+      if (restored) {
+        for (const [name, value] of d.entries()) {
+          if (typeof value === 'string' && restored.elements[name])
+            restored.elements[name].value = value;
+        }
+        if (kind === 'entry' && restored.elements.client && restored.dataset.type === 'fare')
+          updateLastRoute(restored, lastClientRoute(S.entries, restored.elements.client.value));
+      }
+    }
   } finally {
     busy = false;
     booksSnap = null;

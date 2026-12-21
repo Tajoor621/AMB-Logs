@@ -246,6 +246,8 @@ button.d {
   color: var(--bad);
 }
 .cashbook {
+  position: relative;
+  isolation: isolate;
   color: #111;
   background: #fff;
   padding: 8px 4px 16px;
@@ -301,12 +303,12 @@ button.d {
 .cashbook td {
   border: 1px solid #b5b5b5;
   padding: 8px 10px;
-  background: #fff;
+  background: transparent;
   color: #111;
   vertical-align: middle;
 }
 .cashbook td.out {
-  background: #f4b6c8;
+  background: #f4b6c86b;
 }
 .cashbook .num,
 .cashbook th.num {
@@ -510,4 +512,39 @@ label.narrow {
   .statement-metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+.report-watermark {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(77%, 550px);
+}
+.report-watermark img,
+.report-watermark svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: grayscale(1) invert(1);
+  opacity: 0.19;
+}
+.cashbook .trip-note,
+.ledger-note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.trip-fields {
+  margin: 16px 0;
+  border: 1px solid var(--line, #555);
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+.trip-fields legend {
+  font-weight: 700;
+  padding: 0 5px;
 }

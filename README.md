@@ -61,3 +61,7 @@ Open AMC-Logs on the same browser and same GitHub Pages origin to unlock your ex
 ## Browser smoke test
 
 The 1.9 release includes an optional real Chromium smoke test using synthetic data. Install Python Playwright and Chromium, serve the repository root via `python -m http.server 8765 --bind 127.0.0.1`, then run `python scripts/browser-smoke.py` (set `CHROMIUM_EXECUTABLE` if needed). See [the AMC-Logs audit](docs/AMC-LOGS-AUDIT.md) and [the 1.9 statement release report](docs/STATEMENTS-1.9.md).
+
+### Trip details and statement watermark
+
+Use Dashboard → New fare to enter the service date (pickup date), pickup/drop-off locations and both local 24-hour times. If arrival is on another day, specify the drop-off date. **Use client's last route** retrieves only the latest non-voided client trip's locations; times must be individually recorded. Use Ledger → Correct to edit a saved trip. Existing fares without trip details remain valid. Daily, weekly, monthly and custom statements show the recorded information and include it in the signed accounting payload. Trips are assigned to the period containing their pickup date. All statement exports carry the shaded app logo; Excel includes a large translucent drawing on each worksheet (rather than a header repeated on every printed page).

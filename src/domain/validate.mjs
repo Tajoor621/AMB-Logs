@@ -1,6 +1,7 @@
 // AMC-Logs logo is integrated here: this check guards the figures printed with the logo.
 // Automatic checks for the encrypted books. No I/O. Amounts stay in minor units.
 import { statement } from './ledger.mjs';
+import { tripDetails } from './trips.mjs';
 
 const TYPES = new Set(['fare', 'receipt', 'expense', 'commission']);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -103,6 +104,22 @@ export function validateBooks(data, { today } = {}) {
       add('warning', 'date-real', `Ledger row ${e.id} is not a real calendar date.`);
     else if (today && e.business_date > today && !e.voided_at)
       add('warning', 'future', `Ledger row ${e.id} is dated after today.`);
+    if (e.trip != null) {
+      try {
+        const trip = tripDetails(e.business_date, e.trip);
+        if (
+          e.type !== 'fare' ||
+          e.taxi_trip ||
+          !trip ||
+          !Object.entries(trip).every(([key, value]) => e.trip[key] === value)
+        )
+          throw new Error(
+            'Trip details require a client fare with valid locations, dates and times.',
+          );
+      } catch (error) {
+        add('error', 'trip', `Row ${e.id}: ${error.message}`);
+      }
+    }
     if (e.voided_at != null && typeof e.voided_at !== 'string')
       add('error', 'void', `Ledger row ${e.id} has an invalid void mark.`);
   }

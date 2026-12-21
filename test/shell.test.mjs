@@ -51,7 +51,7 @@ test('AMC-Logs uses the exact supplied lockup, consistent install artwork, and o
   assert.equal(manifest.id, './');
   assert.equal(manifest.scope, './');
   assert.equal(manifest.start_url, './');
-  assert.match(assets.cache, /^amc-logs-1\.9\.2-/);
+  assert.match(assets.cache, /^amc-logs-1\.10\.0-/);
   assert.ok(assets.assets.includes('./lockup.webp'));
   assert.match(app.toString(), /lockup\.webp/);
   assert.equal(

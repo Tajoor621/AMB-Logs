@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { packPdf, pdfStatement, wrapText } from '../src/export/pdf.mjs';
 import { wordStatement } from '../src/export/word.mjs';
-import { cashbookFrom } from '../src/export/documents.mjs';
+import { cashbookFrom, excelWorkbook } from '../src/export/documents.mjs';
 import {
   createSigningKey,
   signPayload,
@@ -98,7 +98,31 @@ test('native Word and PDF containers preserve their signed accounting payload', 
     fingerprint: k.fingerprint,
   };
   const seal = sealJson(block);
-  const word = wordStatement({ ...doc, sealJson: seal }, logo);
+  const word = wordStatement({ ...doc, sealJson: seal }, logo, logo);
+  const rawWord = new TextDecoder().decode(word);
+  assert.match(rawWord, /word\/media\/watermark.jpg/);
+  assert.match(rawWord, /behindDoc="1"/);
+  // Signature is stored outside worksheet cells, so even a large signature cannot distort printing.
+  const excel = excelWorkbook(
+    [
+      {
+        name: 'Statement',
+        rows: [
+          ['Date', 'Notes'],
+          ['2026-01-05', { v: 'Pickup: A\nDrop-off: B', wrap: true }],
+        ],
+      },
+    ],
+    logo,
+    logo,
+    seal,
+  );
+  const rawExcel = new TextDecoder().decode(excel);
+  assert.match(rawExcel, /xl\/media\/watermark.png/);
+  assert.match(rawExcel, /AMC-Logs shaded watermark/);
+  assert.match(rawExcel, /customXml\/item1.xml/);
+  assert.match(rawExcel, /wrapText="1"/);
+  assert.doesNotMatch(rawExcel, /ASTSIG1:/);
   const pdf = packPdf(
     [
       { bytes: logo, width: 512, height: 512 },
@@ -110,7 +134,7 @@ test('native Word and PDF containers preserve their signed accounting payload', 
   assert.match(new TextDecoder().decode(pdf), /\/Count 2/);
   assert.equal(word[0], 0x50);
   assert.match(new TextDecoder().decode(word), /word\/document.xml/);
-  for (const bytes of [word, pdf]) {
+  for (const bytes of [word, pdf, excel]) {
     assert.deepEqual(readSignedBytes(bytes), block);
     assert.equal((await verifyBlock(readSignedBytes(bytes), k.fingerprint)).ok, true);
   }
@@ -146,10 +170,13 @@ test('PDF renderer paginates long notes, repeats headers and generates a valid P
   const oldImage = globalThis.Image,
     oldDocument = globalThis.document;
   const calls = [];
+  let watermarks = 0;
   const ctx = {
     measureText: (s) => ({ width: s.length * 5 }),
     fillText: (s) => calls.push(s),
-    drawImage() {},
+    drawImage(_image, _x, _y, width) {
+      if (width === 418) watermarks++;
+    },
     setTransform() {},
     fillRect() {},
     strokeRect() {},
@@ -175,10 +202,12 @@ test('PDF renderer paginates long notes, repeats headers and generates a valid P
         },
       ],
       sealJson: '{"v":1}',
+      watermarkHref: 'data:image/jpeg;base64,BB',
     };
     const pdf = await pdfStatement(long, 'data:image/jpeg;base64,AA');
     assert.match(new TextDecoder().decode(pdf), /\/Count [2-9]/);
     assert.ok(calls.filter((v) => v === 'Cash In').length > 1);
+    assert.ok(watermarks > 1);
     assert.equal(calls.filter((v) => v === '120.00').length, 2); // row and summary
     assert.deepEqual(readSignedBytes(pdf), { v: 1 });
     await pdfStatement({ ...doc, rows: [], sealFingerprint: '' }, 'data:');

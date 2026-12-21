@@ -1,4 +1,5 @@
 // AMC-Logs logo is integrated here: this view is part of the shell that shows the logo.
+import { lastClientRoute } from '../domain/trips.mjs';
 let ui;
 export function bind(value) {
   ui = value;
@@ -8,15 +9,19 @@ export function clientsView() {
   const { localDate, esc, money, bal, tbl, S, clientEdit } = ui;
   const cur = S.meta.currency,
     t = localDate();
-  const rows = S.clients.map((c) => [
-    esc(c.name) + (c.is_active ? '' : ' <span class="muted">(inactive)</span>'),
-    money(
-      bal(c, S.entries, (e) => e.business_date <= t),
-      cur,
-    ),
-    money(c.default_fare_minor, cur),
-    `<button class="p" data-act="client-statement" data-id="${c.id}">Statement</button><button data-act="client-edit" data-id="${c.id}">Edit</button><button data-act="toggle" data-id="${c.id}">${c.is_active ? 'Deactivate' : 'Reactivate'}</button>`,
-  ]);
+  const rows = S.clients.map((c) => {
+    const route = lastClientRoute(S.entries, c.id);
+    return [
+      esc(c.name) + (c.is_active ? '' : ' <span class="muted">(inactive)</span>'),
+      money(
+        bal(c, S.entries, (e) => e.business_date <= t),
+        cur,
+      ),
+      money(c.default_fare_minor, cur),
+      route ? esc(route.pickup + ' → ' + route.dropoff) : '—',
+      `<button class="p" data-act="client-statement" data-id="${c.id}">Statement</button><button data-act="client-edit" data-id="${c.id}">Edit</button><button data-act="toggle" data-id="${c.id}">${c.is_active ? 'Deactivate' : 'Reactivate'}</button>`,
+    ];
+  });
   const editing = clientEdit ? S.clients.find((c) => c.id === clientEdit) : null;
   return `<div class="card"><h2>Add client</h2><form data-form="client"><div class="row">
 <div><label>Name<input name="name" required></label></div>
@@ -24,7 +29,7 @@ export function clientsView() {
 <div><label>Default fare<input name="fare" inputmode="decimal" placeholder="0.00"></label></div>
 <div><label>Opening balance owed<input name="open" inputmode="decimal" placeholder="0.00"></label></div></div>
 <button class="p">Add client</button></form></div>
-<div class="card"><h2>Clients</h2>${S.clients.length ? tbl([{ h: 'Name' }, { h: 'Balance', n: 1 }, { h: 'Default fare', n: 1 }, { h: '' }], rows) : '<p class="muted">No clients yet.</p>'}</div>
+<div class="card"><h2>Clients</h2>${S.clients.length ? tbl([{ h: 'Name' }, { h: 'Balance', n: 1 }, { h: 'Default fare', n: 1 }, { h: 'Last route' }, { h: '' }], rows) : '<p class="muted">No clients yet.</p>'}</div>
 ${editing ? `<div class="card"><h2>Edit client</h2><form data-form="client-edit" data-id="${editing.id}"><div class="row"><div><label>Client name<input name="name" value="${esc(editing.name)}" required></label></div><div><label>Phone<input name="phone" value="${esc(editing.phone || '')}"></label></div><div><label>Default fare (${esc(cur)})<input name="fare" inputmode="decimal" value="${(editing.default_fare_minor / 100).toFixed(2)}"></label></div></div><p class="muted">Opening balance and previous transactions are not changed.</p><button class="p">Save client</button><button type="button" data-act="client-edit-cancel">Cancel</button></form></div>` : ''}`;
 }
 

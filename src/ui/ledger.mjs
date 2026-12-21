@@ -1,4 +1,6 @@
 // AMC-Logs logo is integrated here: this view is part of the shell that shows the logo.
+import { tripText, tripFromForm } from '../domain/trips.mjs';
+import { tripFields } from './trip-fields.mjs';
 let ui;
 export function bind(value) {
   ui = value;
@@ -19,6 +21,7 @@ export function ledgerView() {
         name(e.client_id),
         e.category,
         e.description,
+        tripText(e),
         (e.amount_minor / 100).toFixed(2),
       ]
         .join(' ')
@@ -32,7 +35,7 @@ export function ledgerView() {
       const actions = e.voided_at
         ? '<span class="muted">voided</span>'
         : `${e.type === 'commission' ? '<span class="muted">Follows fare</span>' : `<button data-act="entry-edit" data-id="${e.id}">Correct</button><button class="d" data-act="void" data-id="${e.id}">Void</button>`}`;
-      return `<tr class="${e.voided_at ? 'voided' : ''}"><td>${e.business_date}</td><td>${e.type}</td><td>${esc(name(e.client_id) || e.category || '')}</td><td>${esc(e.description || '')}</td><td class="n">${money(e.amount_minor, cur)}</td><td>${actions}</td></tr>`;
+      return `<tr class="${e.voided_at ? 'voided' : ''}"><td>${e.business_date}</td><td>${e.type}</td><td>${esc(name(e.client_id) || e.category || '')}</td><td class="ledger-note">${esc([e.description, tripText(e)].filter(Boolean).join('\n'))}</td><td class="n">${money(e.amount_minor, cur)}</td><td>${actions}</td></tr>`;
     })
     .join('');
   const editing = entryEdit
@@ -44,17 +47,17 @@ export function ledgerView() {
       : '';
   const editCard = editing
     ? `<div class="card"><h2>Correct entry</h2><form data-form="entry-edit" data-id="${editing.id}"><div class="row">
-  <div><label>Date<input type="date" name="date" value="${esc(editing.business_date)}" required></label></div>
+  <div><label>${editing.type === 'fare' && !editing.taxi_trip ? 'Trip date (pickup)' : 'Date'}<input type="date" name="date" value="${esc(editing.business_date)}" required></label></div>
   <div><label>Amount (${esc(cur)})<input name="amount" inputmode="decimal" value="${(editing.amount_minor / 100).toFixed(2)}" required></label></div>
   ${editing.type === 'receipt' ? `<div><label>Method<select name="method">${['cash', 'card', 'bank'].map((m) => `<option ${m === editing.payment_method ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div>` : ''}
   ${editing.type === 'expense' ? `<div><label>Category<select name="category">${CATS.map((c) => `<option ${c === (editing.category || 'other') ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>` : ''}
   ${editing.taxi_trip ? `<div><label>Driver share %<input name="share" inputmode="decimal" value="${esc(share)}" required></label></div><div><label>Trip count<input name="trips" type="number" min="1" value="${editing.trip_count || 1}" required></label></div>` : ''}
-  </div><label>Note<input name="desc" value="${esc(editing.description || '')}"></label><button class="p">Save correction</button><button type="button" data-act="entry-edit-cancel">Cancel</button></form></div>`
+  </div>${editing.type === 'fare' && !editing.taxi_trip ? tripFields(esc, editing) : ''}<label>Note<input name="desc" value="${esc(editing.description || '')}"></label><button class="p">Save correction</button><button type="button" data-act="entry-edit-cancel">Cancel</button></form></div>`
     : '';
   return `${editCard}<div class="card"><h2>Ledger</h2>
 <div class="row"><div><label>Show<select data-act="filter">${['all', 'fare', 'receipt', 'expense', 'commission'].map((x) => `<option value="${x}" ${x === ledgerFilter ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
-<div><label>Search<input id="ledgerq" value="${esc(ledgerQuery)}" placeholder="Client, note, date, amount"></label></div></div>
-<p class="muted">${rows.length} shown. Correct a wrong date, amount, or note. Voiding keeps the row but removes it from totals. Driver-share rows follow their fare.</p>
+<div><label>Search<input id="ledgerq" value="${esc(ledgerQuery)}" placeholder="Client, route, time, note"></label></div></div>
+<p class="muted">${rows.length} shown. Correct a date, route, trip time, amount or note. Voiding keeps the row but removes it from totals. Driver-share rows follow their fare.</p>
 <div class="table-scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Client / category</th><th>Note</th><th class="n">Amount</th><th></th></tr></thead><tbody>${body || '<tr><td class="muted" colspan="6">No entries.</td></tr>'}</tbody></table></div></div>`;
 }
 
@@ -100,6 +103,7 @@ export const handlers = {
         amount_minor: ui.toMinor(d.get('amount')),
         description: d.get('desc') || '',
       };
+      if (d.has('pickup')) patch.trip = tripFromForm(patch.date, d);
       if (d.get('method')) patch.payment_method = d.get('method');
       if (d.get('category')) patch.category = d.get('category');
       if (d.get('share') != null && String(d.get('share')) !== '')
@@ -107,8 +111,8 @@ export const handlers = {
       if (d.get('trips')) patch.tripCount = Number(d.get('trips'));
       const next = ui.reviseEntry(ui.S, f.dataset.id, patch);
       ui.S.entries = next.entries;
-      ui.entryEdit = null;
       await ui.save();
+      ui.entryEdit = null;
       ui.ok('Entry corrected');
     },
   },

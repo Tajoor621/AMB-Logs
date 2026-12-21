@@ -27,7 +27,16 @@ with sync_playwright() as p:
  assert Path(d.value.path()).read_text().strip()==recovery
  form('ack').locator('input').check();submit(form('ack'));page.get_by_text('Vault created.',exact=False).wait_for()
  nav('clients');f=form('client');fill(f,'name','Sample client');fill(f,'fare','120');submit(f);page.get_by_text('Client added: Sample client').wait_for()
- nav('dashboard');page.locator('[data-act="new"][data-type="fare"]').click();f=form('entry');fill(f,'desc','Test trip');submit(f);page.get_by_text('Saved fare:',exact=False).wait_for()
+ nav('dashboard');page.locator('[data-act="new"][data-type="fare"]').click();f=form('entry');fill(f,'desc','Test trip');fill(f,'pickup','Dubai Marina');fill(f,'dropoff','DXB Terminal 3');fill(f,'departure','23:20');fill(f,'arrival','00:15');submit(f)
+ page.get_by_text('Drop-off must be on or after pickup.',exact=False).wait_for()
+ f=form('entry');assert f.locator('[name="pickup"]').input_value()=='Dubai Marina'
+ next_date=(date.fromisoformat(f.locator('[name="date"]').input_value())+timedelta(days=1)).isoformat()
+ fill(f,'arrival_date',next_date);submit(f);page.get_by_text('Saved fare:',exact=False).wait_for()
+ nav('ledger');page.locator('[data-act="entry-edit"]').first.click();f=form('entry-edit');fill(f,'dropoff','DXB Airport Terminal 3');submit(f);page.get_by_text('Entry corrected',exact=True).wait_for()
+ nav('dashboard');page.locator('[data-act="new"][data-type="fare"]').click();f=form('entry');f.locator('[data-act="last-route"]').click()
+ assert f.locator('[name="pickup"]').input_value()=='Dubai Marina'
+ assert f.locator('[name="dropoff"]').input_value()=='DXB Airport Terminal 3'
+ assert f.locator('[name="departure"]').input_value()=='' and f.locator('[name="arrival"]').input_value()==''
  nav('dashboard');page.locator('[data-act="new"][data-type="receipt"]').click();f=form('entry');fill(f,'amount','60');submit(f);page.get_by_text('Saved receipt:',exact=False).wait_for()
  nav('taxi');f=form('driver');fill(f,'name','Sample driver');submit(f);page.get_by_text('Driver added',exact=True).wait_for()
  f=form('vehicle');fill(f,'plate','D 12345');fill(f,'model','Sedan');submit(f);page.get_by_text('Vehicle added',exact=True).wait_for()
@@ -42,11 +51,15 @@ with sync_playwright() as p:
   assert str(expected[0]) in page.locator('.period-range').inner_text()
   assert str(expected[1]) in page.locator('.period-range').inner_text()
   assert '60.00 AED' in page.locator('.statement-due').inner_text()
+  assert 'Dubai Marina' in page.locator('.cashbook').inner_text() and 'DXB Airport Terminal 3' in page.locator('.cashbook').inner_text()
+  assert '23:20 to 00:15' in page.locator('.cashbook').inner_text() and next_date in page.locator('.cashbook').inner_text()
  page.locator('#statement-period').select_option('daily')
  page.locator('[data-act="period-prev"]').click();assert '0.00 AED' in page.locator('.statement-due').inner_text()
  page.locator('[data-act="period-today"]').click();assert '60.00 AED' in page.locator('.statement-due').inner_text()
  page.locator('#statement-period').select_option('monthly')
  page.locator('[data-act="paper"][data-doc="statement"]').click();page.locator('#paper-frame').wait_for();page.frame_locator('#paper-frame').locator('body').wait_for();assert 'Sample client'.upper() in page.frame_locator('#paper-frame').locator('body').inner_text().upper()
+ assert page.frame_locator('#paper-frame').locator('.report-watermark.shaded img').count()==1
+ assert 'Dubai Marina' in page.frame_locator('#paper-frame').locator('body').inner_text()
  with page.expect_download() as d: page.locator('#paper-save').click()
  html=Path('/tmp/amc-smoke-statement.html');base_name=Path(d.value.suggested_filename).stem;d.value.save_as(html);page.locator('#paper-close').click()
  files=[html]
@@ -58,15 +71,21 @@ with sync_playwright() as p:
   path=Path('/tmp/amc-smoke-statement.'+ext);d.value.save_as(path);files.append(path)
   page.get_by_text('statement downloaded.',exact=False).first.wait_for()
   if ext=='pdf':
-   raw=path.read_bytes();assert raw.startswith(b'%PDF-1.7');assert re.search(rb'/Count [1-9]',raw);assert b'%%EOF' in raw
+   raw=path.read_bytes();assert raw.startswith(b'%PDF-1.7');assert re.search(rb'/Count [1-9]',raw);assert b'%%EOF' in raw;assert b'Dubai Marina' in raw and b'23:20 to 00:15' in raw
   else:
    with zipfile.ZipFile(path) as z:
     assert z.testzip() is None
     for name in z.namelist():
-     if name.endswith('.xml') or name.endswith('.rels'): ET.fromstring(z.read(name))
+     if name.endswith(('.xml','.rels','.vml')): ET.fromstring(z.read(name))
     if ext=='docx':
      doc=z.read('word/document.xml').decode()
      assert 'Sample client' in doc and '120.00' in doc and '60.00' in doc and 'word/media/logo.jpg' in z.namelist()
+     assert 'Dubai Marina' in doc and '23:20 to 00:15' in doc and next_date in doc
+     assert 'word/media/watermark.jpg' in z.namelist() and 'behindDoc="1"' in z.read('word/header1.xml').decode()
+    if ext=='xlsx':
+     doc=z.read('xl/worksheets/sheet1.xml').decode()
+     assert 'Dubai Marina' in doc and '23:20 to 00:15' in doc and next_date in doc
+     assert 'xl/media/watermark.png' in z.namelist() and 'AMC-Logs shaded watermark' in z.read('xl/drawings/drawing1.xml').decode() and 'customXml/item1.xml' in z.namelist()
  # The app must offer the native file chooser when possible and download otherwise.
  page.evaluate("() => Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false})")
  page.locator('#statement-format').select_option('pdf')
@@ -85,6 +104,9 @@ with sync_playwright() as p:
  page.evaluate("() => navigator.serviceWorker.ready");page.wait_for_function('() => !!navigator.serviceWorker.controller')
  c.set_offline(True);page.reload(wait_until='load');page.locator('form[data-form=unlock]').wait_for();f=form('unlock');fill(f,'pass',password);submit(f);page.locator('nav').wait_for()
  nav('reports');assert 'Sample client'.upper() in page.locator('.cashbook').inner_text().upper()
+ assert 'DXB Airport Terminal 3' in page.locator('.cashbook').inner_text()
+ nav('dashboard');page.locator('[data-act="new"][data-type="fare"]').click();f=form('entry');f.locator('[data-act="last-route"]').click();assert f.locator('[name="dropoff"]').input_value()=='DXB Airport Terminal 3'
+ nav('reports')
  # PDF and native Word must also download from the cached offline app.
  for fmt in ('pdf','docx'):
   page.locator('#statement-format').select_option(fmt)

@@ -1,5 +1,5 @@
 {
-  "cache": "amc-logs-1.9.2-a2a1b5d5abe7",
+  "cache": "amc-logs-1.10.0-7fe43a353919",
   "assets": [
     "./app.css",
     "./app.js",
@@ -30,6 +30,7 @@
     "./src/domain/revise.mjs",
     "./src/domain/sha256.mjs",
     "./src/domain/taxi.mjs",
+    "./src/domain/trips.mjs",
     "./src/domain/validate.mjs",
     "./src/export/cells.mjs",
     "./src/export/documents.mjs",
@@ -48,6 +49,7 @@
     "./src/ui/reports.mjs",
     "./src/ui/settings.mjs",
     "./src/ui/setup.mjs",
-    "./src/ui/taxi.mjs"
+    "./src/ui/taxi.mjs",
+    "./src/ui/trip-fields.mjs"
   ]
 }

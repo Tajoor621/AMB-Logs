@@ -3,6 +3,7 @@
 
 import { neutralizeCell } from './cells.mjs';
 import { displayMajor, exportMajor } from '../domain/money.mjs';
+import { tripText } from '../domain/trips.mjs';
 
 const text = new TextEncoder();
 
@@ -115,19 +116,36 @@ function xmlCell(value, ref) {
     if (typeof raw === 'number' && Number.isFinite(raw)) {
       return `<c r="${ref}" s="${value.out ? 3 : 2}"><v>${raw}</v></c>`;
     }
-    const style = value.header ? ' s="1"' : '';
+    const style = value.header ? ' s="1"' : value.wrap || value.top ? ' s="4"' : '';
     return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${esc(safeText(raw))}</t></is></c>`;
   }
   return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(safeText(value))}</t></is></c>`;
 }
 
-function sheetXml(rows, withLogo) {
+function sheetXml(rows, withLogo, withWatermark) {
   const start = withLogo ? 6 : 1;
   const body = rows
     .map((row, i) => {
       const r = start + i;
       const cells = (row || []).map((value, c) => xmlCell(value, `${colName(c)}${r}`)).join('');
-      return `<row r="${r}">${cells}</row>`;
+      const wrapIndex = (row || []).findIndex(
+        (value) => value && typeof value === 'object' && value.wrap,
+      );
+      const wrap = row?.[wrapIndex];
+      const wrapColumns = wrapIndex === 0 ? 22 : wrapIndex === 1 ? 42 : 18;
+      const height = wrap
+        ? Math.min(
+            409,
+            Math.max(
+              20,
+              String(wrap.v)
+                .split('\n')
+                .reduce((n, line) => n + Math.max(1, Math.ceil(line.length / wrapColumns)), 0) * 19,
+            ),
+          )
+        : 0;
+      const hidden = typeof row?.[0] === 'string' && row[0].startsWith('ASTSIG1:');
+      return `<row r="${r}"${hidden ? ' hidden="1"' : ''}${height ? ` ht="${height}" customHeight="1"` : ''}>${cells}</row>`;
     })
     .join('');
   const spacer = withLogo
@@ -136,9 +154,11 @@ function sheetXml(rows, withLogo) {
   const drawing = withLogo ? '<drawing r:id="rId1"/>' : '';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+${withWatermark ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : ''}
 <sheetFormatPr defaultRowHeight="16"/>
-<cols><col min="1" max="1" width="24" customWidth="1"/><col min="2" max="2" width="28" customWidth="1"/><col min="3" max="6" width="20" customWidth="1"/></cols>
+<cols><col min="1" max="1" width="24" customWidth="1"/><col min="2" max="2" width="48" customWidth="1"/><col min="3" max="6" width="20" customWidth="1"/></cols>
 <sheetData>${spacer}${body}</sheetData>
+${withWatermark ? '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.25" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : ''}
 ${drawing}
 </worksheet>`;
 }
@@ -149,15 +169,17 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF4B6C8"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<cellXfs count="5">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="4" fontId="0" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/>
+<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="4" fontId="0" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
 </cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-function drawingXml() {
+function drawingXml(withWatermark) {
   const emu = 777240;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
@@ -171,6 +193,7 @@ function drawingXml() {
 </xdr:pic>
 <xdr:clientData/>
 </xdr:oneCellAnchor>
+${withWatermark ? `<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>7</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="4050000" cy="4050000"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="AMC-Logs shaded watermark"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rIdWatermark"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4050000" cy="4050000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>` : ''}
 </xdr:wsDr>`;
 }
 
@@ -189,9 +212,10 @@ function sheetName(name, used) {
 
 // sheets: [{ name, rows }] where a cell may be a number, string, or { v, header:true }.
 // logoJpeg: Uint8Array of the AMC-Logs logo, embedded on every sheet.
-export function excelWorkbook(sheets, logoJpeg) {
+export function excelWorkbook(sheets, logoJpeg, watermarkPng, sealJson) {
   if (!sheets?.length) throw new Error('Excel workbook needs a sheet');
   const withLogo = logoJpeg instanceof Uint8Array && logoJpeg.length > 0;
+  const withWatermark = withLogo && watermarkPng instanceof Uint8Array && watermarkPng.length > 0;
   const used = new Set();
   const names = sheets.map((s) => sheetName(s.name, used));
   const files = [];
@@ -215,28 +239,41 @@ export function excelWorkbook(sheets, logoJpeg) {
     );
     files.push({
       name: `xl/worksheets/sheet${n}.xml`,
-      data: sheetXml(sheets[i].rows || [], withLogo),
+      data: sheetXml(sheets[i].rows || [], withLogo, withWatermark),
     });
     if (withLogo) {
       overrides.push(
         `<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`,
       );
-      files.push({ name: `xl/drawings/drawing${n}.xml`, data: drawingXml() });
+      files.push({ name: `xl/drawings/drawing${n}.xml`, data: drawingXml(withWatermark) });
       files.push({
         name: `xl/drawings/_rels/drawing${n}.xml.rels`,
-        data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.jpg"/></Relationships>`,
+        data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.jpg"/>${withWatermark ? '<Relationship Id="rIdWatermark" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/watermark.png"/>' : ''}</Relationships>`,
       });
+    }
+    if (withLogo || withWatermark) {
       files.push({
         name: `xl/worksheets/_rels/sheet${n}.xml.rels`,
-        data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${n}.xml"/></Relationships>`,
+        data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${withLogo ? `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${n}.xml"/>` : ''}</Relationships>`,
       });
     }
   });
   if (withLogo) files.push({ name: 'xl/media/logo.jpg', data: logoJpeg });
+  if (withWatermark) files.push({ name: 'xl/media/watermark.png', data: watermarkPng });
+  // Keep the full signature outside cells: Excel limits cell text and long cells distort print scaling.
+  if (sealJson) {
+    workbookRels.push(
+      '<Relationship Id="rSeal" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" Target="../customXml/item1.xml"/>',
+    );
+    files.push({
+      name: 'customXml/item1.xml',
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><amc:seal xmlns:amc="urn:amc-logs:signature:1">${esc(sealJson)}</amc:seal>`,
+    });
+  }
   files.push(
     {
       name: '[Content_Types].xml',
-      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${withLogo ? '<Default Extension="jpg" ContentType="image/jpeg"/>' : ''}${overrides.join('')}</Types>`,
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${withLogo || withWatermark ? '<Default Extension="jpg" ContentType="image/jpeg"/>' : ''}${withWatermark ? '<Default Extension="png" ContentType="image/png"/>' : ''}${overrides.join('')}</Types>`,
     },
     {
       name: '_rels/.rels',
@@ -265,6 +302,15 @@ function mark(logoHref) {
   return LOGO_SVG;
 }
 
+function watermarkMarkup(doc) {
+  return `<div class="report-watermark${doc.watermarkHref ? ' shaded' : ''}" aria-hidden="true">${mark(doc.watermarkHref || doc.logoHref)}</div>`;
+}
+const WATERMARK_CSS = `
+.report-watermark{position:absolute;z-index:-1;pointer-events:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(77%,145mm)}
+.report-watermark img,.report-watermark svg{display:block;width:100%;height:auto;filter:grayscale(1) invert(1);opacity:.19}
+.report-watermark.shaded img,.report-watermark.shaded svg{filter:none;opacity:1}
+@media print{.report-watermark{position:fixed;width:145mm;max-width:85%;top:50%;left:50%}}
+`;
 function plain(n) {
   return displayMajor(n);
 }
@@ -302,7 +348,7 @@ export function cashbookFrom(st) {
     const written = String(e.description || '').trim();
     const notes =
       e.type === 'fare'
-        ? written || 'Fare'
+        ? [tripText(e), written || 'Fare'].filter(Boolean).join('\n')
         : [written, e.payment_method].filter(Boolean).join(' · ') || 'Payment';
     rows.push({
       date: prettyDate(e.business_date),
@@ -330,15 +376,16 @@ export function cashbookFrom(st) {
 }
 
 const CASHBOOK_CSS = `
-.cashbook{color:#111;background:#fff;padding:6mm 0 10mm;font:12pt Calibri,"Segoe UI",Arial,sans-serif}
+.cashbook{position:relative;isolation:isolate;color:#111;background:#fff;padding:6mm 0 10mm;font:12pt Calibri,"Segoe UI",Arial,sans-serif}
 .cashbook .mark{display:flex;justify-content:center;margin-top:4mm}
 .cashbook .mark img,.cashbook .mark svg{width:16mm;height:16mm;border-radius:3.5mm}
 .cashbook h1{text-align:center;font-size:18pt;letter-spacing:.06em;margin:8mm 0 8mm;font-weight:700;color:#111}
 .cashbook .asof{margin:0 0 5mm;font-size:11pt;color:#111}
 .cashbook table{width:100%;border-collapse:collapse;display:table;white-space:normal;overflow:visible}
 .cashbook th{background:#e9e2d4;border:1px solid #8d8d8d;padding:2mm 2.2mm;text-align:left;font-weight:650;font-size:11pt;letter-spacing:0;text-transform:none;color:#111}
-.cashbook td{border:1px solid #b5b5b5;padding:2mm 2.2mm;background:#fff;color:#111;vertical-align:middle}
-.cashbook td.out{background:#f4b6c8}
+.cashbook td{border:1px solid #b5b5b5;padding:2mm 2.2mm;background:transparent;color:#111;vertical-align:middle}
+.cashbook td.out{background:#f4b6c86b}
+.cashbook td.trip-note{white-space:pre-line;overflow-wrap:anywhere;word-break:break-word}
 .cashbook .num,.cashbook th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cashbook h2{font-size:13pt;margin:8mm 0 3mm;font-weight:700;color:#111}
 .cashbook .sum{width:100%;max-width:120mm;margin:0}
@@ -352,7 +399,7 @@ export function cashbookMarkup(doc) {
   const body = (doc.rows || [])
     .map((r) => {
       const hasOut = r.cashOut != null && r.cashOut !== '';
-      return `<tr><td>${esc(r.date)}</td><td>${esc(r.notes)}</td><td class="num">${esc(plain(r.cashIn))}</td><td class="num${hasOut ? ' out' : ''}">${hasOut ? esc(plain(r.cashOut)) : ''}</td><td class="num">${esc(plain(r.balance))}</td></tr>`;
+      return `<tr><td>${esc(r.date)}</td><td class="trip-note">${esc(r.notes)}</td><td class="num">${esc(plain(r.cashIn))}</td><td class="num${hasOut ? ' out' : ''}">${hasOut ? esc(plain(r.cashOut)) : ''}</td><td class="num">${esc(plain(r.balance))}</td></tr>`;
     })
     .join('');
   const summary = (doc.summary || [])
@@ -360,17 +407,19 @@ export function cashbookMarkup(doc) {
     .join('');
   const tail = [doc.docNo, doc.currency].filter(Boolean).join(' · ');
   return `<section class="cashbook">
+${watermarkMarkup(doc)}
 <div class="mark">${mark(doc.logoHref)}</div>
 <h1>${title}</h1>
 <p class="asof">Statement period: ${esc(doc.period || doc.asOf || '')} · ${esc(doc.currency || '')}</p>
 <table>
-<thead><tr><th>Date</th><th>Notes</th><th class="num">Cash In</th><th class="num">Cash Out</th><th class="num">Balance</th></tr></thead>
+<thead><tr><th>Date</th><th>Trip route / time / notes</th><th class="num">Cash In</th><th class="num">Cash Out</th><th class="num">Balance</th></tr></thead>
 <tbody>${body || '<tr><td colspan="5">No lines in this period.</td></tr>'}</tbody>
 </table>
 <h2>Summary</h2>
 <table class="sum"><tbody>${summary}</tbody></table>
 <p class="thanks">${esc(doc.thanks || 'Thanks for your business')}</p>
 ${tail ? `<p class="docno">${esc(tail)}</p>` : ''}
+${sealMarkup(doc)}
 </section>`;
 }
 
@@ -395,6 +444,7 @@ function cashbookPage(doc) {
 html,body{margin:0;background:#fff;color:#111}
 .page{width:182mm;margin:0 auto}
 ${CASHBOOK_CSS}
+${WATERMARK_CSS}
 .noprint{position:sticky;top:0;background:#352814;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center}
 .noprint button{background:#fff;color:#352814;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700}
 @media print{.noprint{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{width:auto}thead{display:table-header-group}tr{break-inside:avoid}.sum{break-inside:avoid}}
@@ -402,7 +452,7 @@ ${CASHBOOK_CSS}
 </head>
 <body>
 <div class="noprint"><button onclick="print()">Print A4</button><span>AMC-Logs logo · clean A4 paper</span></div>
-<main class="page">${cashbookMarkup(doc)}${sealMarkup(doc)}</main>
+<main class="page">${cashbookMarkup(doc)}</main>
 </body>
 </html>`;
 }
@@ -476,7 +526,8 @@ export function a4Document(doc) {
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:#172033}
 body{font:11.5pt "Segoe UI",Calibri,Arial,sans-serif}
-.page{width:182mm;margin:0 auto;padding:8mm 0 12mm}
+.page{position:relative;isolation:isolate;width:182mm;margin:0 auto;padding:8mm 0 12mm}
+${WATERMARK_CSS}
 .band{display:flex;gap:6mm;align-items:center;border-bottom:2.5px solid #352814;padding-bottom:4mm;margin-bottom:6mm}
 .band img,.band svg{width:22mm;height:22mm;border-radius:4mm;flex:none}
 .biz{font-size:16pt;font-weight:700;color:#352814;line-height:1.1}
@@ -511,6 +562,7 @@ dd{margin:0;font-weight:650}
 <body>
 <div class="noprint"><button onclick="print()">Print A4</button><span>AMC-Logs logo · clean A4 paper</span></div>
 <main class="page">
+${watermarkMarkup(doc)}
 ${letter}
 ${tableHtml}
 ${slipHtml}

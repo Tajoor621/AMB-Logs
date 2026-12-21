@@ -72,8 +72,8 @@ const views = {
 };
 
 test('each view module renders and exports a handler table', async () => {
-  const files = readdirSync(new URL('../src/ui/', import.meta.url)).filter((name) =>
-    name.endsWith('.mjs'),
+  const files = readdirSync(new URL('../src/ui/', import.meta.url)).filter(
+    (name) => name.endsWith('.mjs') && name !== 'trip-fields.mjs',
   );
   assert.deepEqual(files.sort(), Object.keys(views).sort());
   const loaded = [];

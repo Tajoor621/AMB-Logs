@@ -2,6 +2,13 @@
 
 All notable changes to AMC-Logs are recorded here.
 
+## 1.10.0 — Trip routes, time and branded statements
+
+- Each client fare may record pickup and drop-off locations, local departure and arrival times, and the arrival date for overnight trips. Times are never guessed or copied.
+- Reuse the latest active trip's route per client, correct trip details in Ledger, and include the trip details in every dated statement.
+- Large pale logo watermark in print-ready HTML, PDF and Word, plus a translucent embedded worksheet image for Excel.
+- Keep signed records, existing encrypted data, accounting totals and backup compatibility intact.
+
 ## 1.9.2 — Safer fresh start
 
 - Use public initial setup code 1234 for new vault setup, followed by a private passphrase.

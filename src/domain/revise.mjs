@@ -1,5 +1,6 @@
 // AMC-Logs logo is integrated here: a correction stays in the ledger printed with the logo.
 import { taxiCommissionMinor } from './taxi.mjs';
+import { tripDetails } from './trips.mjs';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -68,6 +69,13 @@ export function reviseEntry(data, id, patch) {
       });
     }
   } else if (entry.type === 'fare') {
+    if (Object.hasOwn(patch, 'trip')) {
+      const trip = patch.trip ? tripDetails(date, patch.trip) : null;
+      if (trip) entry.trip = trip;
+      else delete entry.trip;
+    } else if (entry.trip) {
+      entry.trip = tripDetails(date, entry.trip);
+    }
     const oldAmount = entry.amount_minor;
     entry.amount_minor = amount;
     let total = 0;

@@ -176,7 +176,8 @@ export function describeChange(before, after) {
       !entry.voided_at &&
       (old.amount_minor !== entry.amount_minor ||
         old.business_date !== entry.business_date ||
-        String(old.description || '') !== String(entry.description || ''))
+        String(old.description || '') !== String(entry.description || '') ||
+        canonicalize(old.trip) !== canonicalize(entry.trip))
     ) {
       changedFares.add(entry.id);
     }
@@ -198,6 +199,7 @@ export function describeChange(before, after) {
       if (old.business_date !== entry.business_date)
         bits.push(`date ${old.business_date} to ${entry.business_date}`);
       if (String(old.description || '') !== String(entry.description || '')) bits.push('note');
+      if (canonicalize(old.trip) !== canonicalize(entry.trip)) bits.push('trip route or times');
       if (entry.type === 'receipt' && old.payment_method !== entry.payment_method)
         bits.push('method');
       if (entry.type === 'expense' && old.category !== entry.category) bits.push('category');

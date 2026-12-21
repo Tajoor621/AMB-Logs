@@ -1,4 +1,6 @@
 // AMC-Logs logo is integrated here: this view is part of the shell that shows the logo.
+import { lastClientRoute, tripFromForm } from '../domain/trips.mjs';
+import { tripFields, updateLastRoute } from './trip-fields.mjs';
 let ui;
 export function bind(value) {
   ui = value;
@@ -21,15 +23,16 @@ export function entryView() {
   const fareOf = (c) => ((c.default_fare_minor || 0) / 100).toFixed(2);
   const clientSel = `<div><label>Client<select name="client" required>${act.map((c) => `<option value="${c.id}" data-fare="${fareOf(c)}">${esc(c.name)}</option>`).join('')}</select></label></div>`;
   const catSel = `<div><label>Category<select name="category">${CATS.map((c) => `<option>${c}</option>`).join('')}</select></label></div>`;
+  const savedRoute = t === 'fare' ? lastClientRoute(S.entries, act[0]?.id) : null;
   const fareValue = t === 'fare' && act[0]?.default_fare_minor ? ` value="${fareOf(act[0])}"` : '';
   return `<div class="card"><h2>Record</h2><div>${tabs}</div>
 <form data-form="entry" data-type="${t}"><div class="row">
 ${needsClient ? clientSel : catSel}
-<div><label>Date<input type="date" name="date" value="${localDate()}" required></label></div>
+<div><label>${t === 'fare' ? 'Trip date (pickup)' : 'Date'}<input type="date" name="date" value="${localDate()}" required></label></div>
 <div><label>Amount (${esc(cur)})<input name="amount" inputmode="decimal" placeholder="0.00" required${fareValue}></label></div>
 ${t === 'fare' ? '<div><label>Driver share % (optional)<input name="share" inputmode="decimal" placeholder="0"></label></div>' : ''}
 ${t === 'receipt' ? '<div><label>Method<select name="method"><option>cash</option><option>card</option><option>bank</option></select></label></div>' : ''}
-</div><label>Note<input name="desc"></label><button class="p">Save ${t}</button></form></div>`;
+</div>${t === 'fare' ? tripFields(esc, null, true, savedRoute) : ''}<label>Note<input name="desc"></label><button class="p">Save ${t}</button></form></div>`;
 }
 
 export function dashboardView() {
@@ -51,7 +54,7 @@ export function dashboardView() {
 <div class="card"><div class="muted">Today</div><div class="big">${money(today.net, cur)}</div><p class="muted">${line(today)}</p></div>
 <div class="card"><div class="muted">This month</div><div class="big">${money(monthFig.net, cur)}</div><p class="muted">${line(monthFig)}</p></div></div>
 <div class="card"><h2>Quick actions</h2>
-<button class="p" data-act="new" data-type="fare">New fare</button><button data-act="nav" data-view="taxi">Taxi Fleet</button>
+<button class="p" data-act="new" data-type="fare">New trip / fare</button><button data-act="nav" data-view="taxi">Taxi Fleet</button>
 <button data-act="new" data-type="receipt">Record payment</button>
 <button data-act="new" data-type="expense">Add expense</button></div>
 <div class="card"><h2>Clients owing</h2>${
@@ -80,6 +83,14 @@ function periodSplit(from, to) {
 
 export const handlers = {
   actions: {
+    'last-route': (b) => {
+      const f = b.closest('form');
+      const route = lastClientRoute(ui.S.entries, f.elements.client.value);
+      if (!route) throw new Error('No previous route recorded for this client.');
+      f.elements.pickup.value = route.pickup;
+      f.elements.dropoff.value = route.dropoff;
+      updateLastRoute(f, route);
+    },
     nav: (b) => {
       ui.view = b.dataset.view;
       ui.flash = null;
@@ -119,6 +130,10 @@ export const handlers = {
           throw new Error('Choose an active client');
       }
       if (type === 'receipt') e.payment_method = d.get('method');
+      if (type === 'fare') {
+        const trip = tripFromForm(e.business_date, d);
+        if (trip) e.trip = trip;
+      }
       let note = '';
       const bps = type === 'fare' && d.get('share') ? Math.round(Number(d.get('share')) * 100) : 0;
       if (type === 'fare' && d.get('share') && !(bps >= 0 && bps <= 10000))
